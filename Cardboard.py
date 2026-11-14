@@ -588,7 +588,7 @@ class Tab(DataWindowTabViewTab):
 
     @staticmethod
     def operation(a, b=False, t=False):
-        view = a if isinstance(a, View) else App.default.get_active_window().stack.get_visible_child()
+        view = a.get_parent() if isinstance(a, Adw.TabView) else App.default.get_active_window().stack.get_visible_child()
         if not t:
             t = b if isinstance(b, Adw.TabPage) else view.get_root().context_tab if "context" in a.get_name() else view.get_selected_page()
             t = t.get_child()
@@ -610,8 +610,8 @@ class Tab(DataWindowTabViewTab):
         tabs = []
         for w in App.default.get_windows():
             if not isinstance(w, Window): continue
-            for __id, v in enumerate(w.stack):
-                for ___id, i in enumerate(v.get_pages()):  tabs.append(i.get_child())
+            for v in w.stack:
+                for i in v: tabs.append(i)
         return tabs
 
 class Catalog(Masonry):
@@ -1163,8 +1163,7 @@ class Post(PostData):
             elif k == "ID":
                 if new[k] == None:
                     _id = 1
-                    for i in App.default.get_active_window().stack.get_first_child().get_pages():
-                        i = i.get_child()
+                    for i in App.default.get_active_window().stack.get_first_child():
                         if isinstance(i.get_child(), Post) and i.get_child().board == o["Board"] and i.get_child().id.isdigit() and int(i.get_child().id) >= _id:
                             _id = int(i.get_child().id) + 1
                     if parent:
