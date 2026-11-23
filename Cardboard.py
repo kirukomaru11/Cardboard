@@ -168,6 +168,10 @@ class Window(DataWindow):
             else:
                 for i in content.get_posts(): Task.invoke(i.add_css_class, "selected")
             return True
+        if Gdk.ModifierType.CONTROL_MASK in s and v == Gdk.KEY_f:
+            self.stack.get_visible_child().overview.set_open(True)
+            self.stack.get_visible_child().overview.get_template_child(Adw.TabOverview, "search_button").set_active(True)
+            return True
         if Gdk.ModifierType.CONTROL_MASK in s and v == Gdk.KEY_v:
             c = self.get_display().get_clipboard()
             if c.get_formats().contain_gtype(Gdk.FileList):
@@ -434,6 +438,7 @@ class Tab(DataWindowTabViewTab):
         super().__init__(view=view, query=q[0] if type(q[0]) == str else json_string(q[0]), page=q[1], board=q[2], history=history, css_name="tab", focusable=True)
         if load: self.load(paintable=current_tab.get_child().get_paintable())
         else: self.update_title()
+        if isinstance(q[0], dict): self.tab.set_keyword(repr(q[0]))
 
     def get_current_query(self):
         if self.history and len(self.history) > self.index: return self.history[self.index]
@@ -445,6 +450,7 @@ class Tab(DataWindowTabViewTab):
             self.index = 0
         self.history[self.index] = q
         self.query = q[0] if type(q[0]) == str else json_string(q[0])
+        if isinstance(q[0], dict): self.tab.set_keyword(repr(q[0]))
         self.page = q[1]
         self.board = q[2]
 
@@ -529,7 +535,7 @@ class Tab(DataWindowTabViewTab):
         child.q = q
         child.engine = engine
         Task.invoke(self.update_title)
-        GLib.timeout_add(200, self.tab.set_loading, False)
+        Task.invoke(self.tab.set_loading, False)
         if self.get_mapped():
             Task.invoke(self.sync)
             Task.invoke(self.grab_focus)
@@ -1218,6 +1224,7 @@ class Post(PostData):
             else: self.set_child(Gtk.Label(label=o["Notes"] if o["Notes"] else f"Post {self.id} ({self.board})\nNo notes or file URL", wrap=True, justify=Gtk.Justification.CENTER))
             self.automatic_tags()
         if self.exists and self.read_board("Download Favorites"): Task.invoke(self.download, True)
+        if isinstance(parent, Tab): parent.tab.set_keyword(repr(self.dict))
 
     def do_dispose(self):
         if hasattr(self.full, "pause"): Task.invoke(self.full.pause)
@@ -1339,6 +1346,7 @@ class Post(PostData):
             if isinstance(w, Media) and isinstance(p.get_parent(), Tab) and mediastream.duration: Task.invoke(p.controls_focus)
         m = w.get_ancestor(Masonry)
         if m: Task.invoke(m.check_layout)
+        if p.get_ancestor(Tab): p.get_ancestor(Tab).tab.invalidate_thumbnail()
 
     def controls_focus(self):
         if self.media and self.media.controls and isinstance(self.get_parent(), Tab): self.media.controls.playback_button.grab_focus()
@@ -1929,7 +1937,9 @@ class SearchAutocompleteItem(ListItem):
         self.bindings = [self.item.bind_property("label", self.get_child(), "label", DEFAULT_BIND)]
 
 class Search(Gtk.Box):
+    limit = 15
     autocomplete_site = "Danbooru"
+    cache_complete = set()
     cache = OrderedDict()
     page = GObject.Property(type=int, minimum=1, default=1)
     locked = GObject.Property(type=bool, default=False)
@@ -2005,27 +2015,39 @@ class Search(Gtk.Box):
             l = [i for i in l if i["value"].startswith(q)]
             self.do_complete(l)
         else:
-            self.add_css_class("searching")
             Task(self.do_complete, q).start()
 
     def do_complete(self, q):
         if isinstance(q, str) and q in Search.cache:
             Search.cache.move_to_end(q)
             q = Search.cache[q]
+        elif isinstance(q, str) and q:
+            for prefix in reversed(Search.cache):
+                if prefix in Search.cache_complete and q.startswith(prefix):
+                    q = tuple(i for i in Search.cache[prefix] if i["value"].startswith(q.replace(" ", "_")))
+                    break
         if isinstance(q, str) and q and Search.autocomplete_site:
             try:
-                query = GLib.Uri.escape_string(q)
+                original_query = q
+                query = GLib.Uri.escape_string(original_query)
+                Task.invoke(self.add_css_class, "searching")
                 if Search.autocomplete_site == "Danbooru":
-                    q = Online.Request(f"https://danbooru.donmai.us/autocomplete.json?search[query]={query}&search[type]=tag_query&limit=15")
+                    q = Online.Request(f"https://danbooru.donmai.us/autocomplete.json?search[query]={query}&search[type]=tag_query&limit={Search.limit}")
                 else:
-                    q = Online.Request(f"https://gelbooru.com/index.php?page=autocomplete2&type=tag_query&term={query}&limit=15")
+                    q = Online.Request(f"https://gelbooru.com/index.php?page=autocomplete2&type=tag_query&term={query}&limit={Search.limit}")
                 q = q.decode() if q else None
                 q = json(q) if q else []
                 q = tuple({"label": f"{GLib.markup_escape_text(i['antecedent'])} → <b>{GLib.markup_escape_text(i['label'])}</b>" if "antecedent" in i else GLib.markup_escape_text(i["label"]), "value": i["value"]} for i in q)
-                Search.cache[query] = q
-                Search.cache.move_to_end(query)
-                while len(Search.cache) > 200: Search.cache.popitem(last=False)
-                q = Search.cache[query]
+                Search.cache[original_query] = q
+                if len(q) < Search.limit:
+                    Search.cache_complete.add(original_query)
+                else:
+                    Search.cache_complete.discard(original_query)
+                Search.cache.move_to_end(original_query)
+                while len(Search.cache) > 200:
+                    old, _ = Search.cache.popitem(last=False)
+                    Search.cache_complete.discard(old)
+                q = Search.cache[original_query]
             except Exception as e:
                 if q and " is down for maintenance." in q:
                     Search.autocomplete_site = "Gelbooru"
