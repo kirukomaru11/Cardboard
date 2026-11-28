@@ -116,6 +116,7 @@ class Window(DataWindow):
     def on_gesture_drag_drag_begin(e, x, y):
         if e.get_current_button() != 1: return
         self = e.get_widget()
+        if any(i.overview.get_open() for i in self.stack): return
         w = self.pick(x, y, Gtk.PickFlags.DEFAULT)
         self.drag_begin = None if not w or not w.get_ancestor(Manga) else w
         self.last_drag_value = (0, 0)
@@ -125,6 +126,7 @@ class Window(DataWindow):
     def on_gesture_drag_drag_update(e, x, y):
         if e.get_current_button() != 1: return
         self = e.get_widget()
+        if any(i.overview.get_open() for i in self.stack): return
         if getattr(self, "drag_begin", False) and getattr(self, "last_drag_value", None):
             px, py = self.last_drag_value
             v = self.get_root().manga_width + x - px
@@ -215,6 +217,7 @@ class Window(DataWindow):
     def on_drop_target_motion(e, x, y):
         self = e.get_widget().get_root()
         if getattr(self, "highlight", False): self.highlight.remove_css_class("highlight")
+        if any(i.overview.get_open() for i in self.stack): return
         self.highlight = self.get_widget_at_popover(self.search.boards, x, y)
         if self.highlight and not self.highlight.get_ancestor(Gtk.Button):
             self.highlight.add_css_class("highlight")
@@ -331,6 +334,7 @@ class Window(DataWindow):
     @staticmethod
     def on_drag_source_prepare(e, x, y):
         self = e.get_widget().get_root()
+        if any(i.overview.get_open() for i in self.stack): return
         w = self.get_widget_at_popover(self.search.boards, x, y)
         if w and not w.get_ancestor(Gtk.Button):
             e.v = [w]
@@ -364,6 +368,7 @@ class Window(DataWindow):
     @staticmethod
     def on_drag_source_drag_begin(e, d):
         self = e.get_widget().get_root()
+        if any(i.overview.get_open() for i in self.stack): return
         for i in e.v:
             if isinstance(i, Gdk.Paintable): return Gtk.DragIcon.get_for_drag(d).set_child(Adw.Clamp(tightening_threshold=300, maximum_size=300, orientation=Gtk.Orientation.VERTICAL, child=Adw.Clamp(css_name="media", margin_top=10, margin_start=10, tightening_threshold=300, maximum_size=300, child=Gtk.Picture.new_for_paintable(i))))
             if isinstance(i, Gdk.FileList): return Gtk.DragIcon.get_for_drag(d).set_child(Gtk.Label(margin_top=10, margin_start=10, label=i[0].get_uri(), css_classes=("title-4",), ellipsize=Pango.EllipsizeMode.END))
@@ -372,6 +377,7 @@ class Window(DataWindow):
     @staticmethod
     def on_drag_source_drag_end(e, d, de):
         self = e.get_widget().get_root()
+        if any(i.overview.get_open() for i in self.stack): return
         e.set_content(None)
         e.set_actions(Gdk.DragAction.NONE)
         if hasattr(self, "highlight") and self.highlight: self.highlight.remove_css_class("highlight")
