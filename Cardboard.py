@@ -579,13 +579,22 @@ class Tab(DataWindowTabViewTab):
         return False
 
     def unload(self):
-        child = self.get_child()
-        c = [child] + ([i for i in child.get_posts()] if hasattr(child, "get_posts") else [])
+        c = [self.get_child()] + ([i for i in self.get_child().get_posts()] if hasattr(self.get_child(), "get_posts") else [])
+        c = [i for i in c] + [i.get_child() for i in c if hasattr(i, "get_child") and i.get_child()]
         editors = PostEditor.get_all()
+        paintables = get_paintables(widgets=True)
         for i in c:
-            if isinstance(i, Post) and any(i in it.posts for it in editors): continue
+            if isinstance(i, Post) or hasattr(i, "get_ancestor"):
+                p = i.get_ancestor(Post) or i
+                if isinstance(p, Post):
+                    if any(p in it.posts for it in editors): continue
+                    for i in ("preview", "full"):
+                        v = getattr(p, i)
+                        if v and paintables.get(v, None) in (p, None): Task.invoke(v.do_dispose)
             if hasattr(i, "do_dispose"): Task.invoke(i.do_dispose)
-            if isinstance(i, Media): Task.invoke(i.do_dispose)
+            if isinstance(i, Media):
+                if i.media_stream: Task.invoke(i.media_stream.do_dispose)
+                Task.invoke(i.do_dispose)
             if isinstance(i, Gtk.Picture):
                 if hasattr(i.get_paintable(), "pause"): Task.invoke(i.get_paintable().pause)
                 Task.invoke(i.set_paintable, None)
@@ -600,6 +609,7 @@ class Tab(DataWindowTabViewTab):
             t = t.get_child()
         if not t: return
         view = t.get_ancestor(View)
+        a = a.get_ancestor(View) if isinstance(a, Adw.TabView) else a
         if isinstance(a, View) or isinstance(a, Gio.SimpleAction) and "close-tab" in a.get_name():
             Task.invoke(view.close_page, t.tab) if isinstance(a, Gio.SimpleAction) else None
             if t.history and not t.get_current_query() in Tab.closed: Tab.closed.append(t.get_current_query())
