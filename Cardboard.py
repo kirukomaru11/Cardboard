@@ -67,9 +67,6 @@ class Window(DataWindow):
         for i in self.stack:
             i.bar = Adw.TabBar(autohide=i != bookmarks_view, view=i.get_child())
             i.bar.get_first_child().connect("notify::reveal-child", self.__class__.reveal_tab_bar)
-            if i == bookmarks_view:
-                i.bar.get_first_child().bind_property("reveal-child", self.stack.get_first_child().bar, "autohide", INVERT_BIND)
-                self.bind_property("second-view", i.bar.get_first_child(), "reveal-child", SYNC_BIND)
             self.wide.add_top_bar(i.bar)
             i.overview = Adw.TabOverview(child=multi if i == view else view.overview, enable_new_tab=True, view=i.bar.get_view(), secondary_menu=Window.menu)
             i.overview.connect("create-tab", self.__class__.overview_create_tab)
@@ -109,8 +106,14 @@ class Window(DataWindow):
                 i.setdefault("Board", "Favorites")
                 Tab.create(view=v, query=i["Query"], page=i["Page"], board=i["Board"])
         if not tab and not self.stack.get_first_child().get_selected_page(): Tab.create(view=self.stack.get_first_child())
+        bookmarks_view.bar.get_first_child().bind_property("reveal-child", self.stack.get_first_child().bar, "autohide", INVERT_BIND)
+        bookmarks_view.bar.get_first_child().connect("notify::reveal-child", self.__class__.review_second_bar)
+        self.bind_property("second-view", bookmarks_view.bar.get_first_child(), "reveal-child", DEFAULT_BIND)
         self.present()
-        Task.invoke(bookmarks_view.bar.get_first_child().set_reveal_child, self.second_view)
+
+    @staticmethod
+    def review_second_bar(r, *_):
+        if r.get_reveal_child() and r.get_root() and not r.get_root().second_view: r.set_reveal_child(False)
 
     @staticmethod
     def on_gesture_drag_drag_begin(e, x, y):
@@ -1361,8 +1364,10 @@ class Post(PostData):
             Task.invoke(p.set_styles)
             if isinstance(w, Media) and isinstance(p.get_parent(), Tab) and mediastream.duration: Task.invoke(p.controls_focus)
         m = w.get_ancestor(Masonry)
-        if m: Task.invoke(m.check_layout)
-        if p.get_ancestor(Tab): p.get_ancestor(Tab).tab.invalidate_thumbnail()
+        if m and not getattr(m, "doing", False):
+            m.doing = True
+            Task.invoke(m.check_layout)
+            Task.invoke(setattr, m, "doing", False)
 
     def controls_focus(self):
         if self.media and self.media.controls and isinstance(self.get_parent(), Tab): self.media.controls.playback_button.grab_focus()
