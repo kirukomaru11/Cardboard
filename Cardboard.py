@@ -612,7 +612,7 @@ class Tab(DataWindowTabViewTab):
 
     @staticmethod
     def operation(a, b=False, t=False):
-        view = a.get_parent() if isinstance(a, Adw.TabView) else App.default.get_active_window().stack.get_visible_child()
+        view = a.get_parent() if isinstance(a, Adw.TabView) else Window.current.stack.get_visible_child()
         if not t:
             t = b if isinstance(b, Adw.TabPage) else view.get_root().context_tab if "context" in a.get_name() else view.get_selected_page()
             t = t.get_child()
@@ -1188,7 +1188,7 @@ class Post(PostData):
             elif k == "ID":
                 if new[k] == None:
                     _id = 1
-                    for i in App.default.get_active_window().stack.get_first_child():
+                    for i in Window.current.stack.get_first_child():
                         if isinstance(i.get_child(), Post) and i.get_child().board == o["Board"] and i.get_child().id.isdigit() and int(i.get_child().id) >= _id:
                             _id = int(i.get_child().id) + 1
                     if parent:
@@ -1415,7 +1415,7 @@ class Context(Gtk.PopoverMenu):
     def __init__(self): super().__init__(has_arrow=False)
 
     @staticmethod
-    def activate(a, s): Context.action(post=App.default.get_active_window().context.post, action=s.unpack().strip("'"))
+    def activate(a, s): Context.action(post=Window.current.context.post, action=s.unpack().strip("'"))
 
     @staticmethod
     def action(post=None, action=False):
@@ -1668,7 +1668,7 @@ class Manga(Gtk.ScrolledWindow):
             self.pages = tuple(f"archive://{f.peek_path()}|{GLib.DIR_SEPARATOR_S}{i}" for i in sorted(zipfile.ZipFile(f.peek_path(), "r").namelist(), key=alphabetical_sort))
         else:
             self.pages = q["File URL"]
-        for i in ("maximum-size", "tightening-threshold"): App.default.get_active_window().bind_property("manga-width", clamp, i, DEFAULT_BIND)
+        for i in ("maximum-size", "tightening-threshold"): Window.current.bind_property("manga-width", clamp, i, DEFAULT_BIND)
         super().__init__(css_name=self.__class__.__name__.lower(), focusable=True, child=Gtk.Viewport(child=clamp, vscroll_policy=Gtk.ScrollablePolicy.NATURAL))
         Task.invoke(self.load_pages)
         self.connect("edge-reached", self.__class__.load_pages)
@@ -3010,9 +3010,9 @@ def open_files(files):
     if not Window.current: Window.restore(new=True)
     t = None
     for i in files: Tab.create(query=(("file://" if not i.startswith(("archive://", "file://", "https://", "http://")) else "") + i) if isinstance(i, str) else i.get_uri(), page=1, board=False)
-    return App.default.get_active_window().present()
+    return Window.current.present()
 
-def activate(a): return App.default.get_active_window().present() if App.default.get_active_window() else open_files(ARGS[1:])
+def activate(a): return Window.current.present() if Window.current else open_files(ARGS[1:])
 def file_open(a, files, *_): open_files(files)
 def do_open_uri(p, r):
     if r != "confirm": return
@@ -3024,11 +3024,11 @@ def open_uris(*_):
     Prompt(callback=do_open_uri, confirm_callback=False, heading="Open URIs", extra_child=group).present(Window.current)
 
 def download(*_):
-    selected_child = App.default.get_active_window().stack.get_visible_child().get_selected_page().get_child().get_child()
+    selected_child = Window.current.stack.get_visible_child().get_selected_page().get_child().get_child()
     if isinstance(selected_child, Post): selected_child.download()
 
 def overview(*_):
-    visible_child = App.default.get_active_window().stack.get_visible_child()
+    visible_child = Window.current.stack.get_visible_child()
     visible_child.overview.set_open(not visible_child.overview.get_open())
 
 def reopen_tab(*_):
