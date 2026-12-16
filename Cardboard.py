@@ -37,15 +37,15 @@ class Window(DataWindow):
     next_button = GObject.Property(type=Gtk.Button)
     search = GObject.Property(type=Gtk.Widget)
     stack = GObject.Property(type=Gtk.Stack)
-    wide = GObject.Property(type=Adw.ToolbarView)
-    narrow = GObject.Property(type=Adw.ToolbarView)
+    wide = GObject.Property(type=ToolbarView)
+    narrow = GObject.Property(type=ToolbarView)
     context_tab = GObject.Property(type=Adw.TabPage)
     context = GObject.Property(type=Gtk.Widget)
     def __init__(self, data=None, tab=False):
         super().__init__(data)
         self.stack = Gtk.Stack()
         self.search = Search()
-        self.wide, self.narrow = [Adw.ToolbarView(content=Adw.LayoutSlot.new("stack")) for _ in range(2)]
+        self.wide, self.narrow = [ToolbarView(content=Adw.LayoutSlot.new("stack")) for _ in range(2)]
         self.next_button = Button(icon_name="go-next", tooltip_text="Next", callback=Tab.nav_history, sensitive=False)
         self.prev_button = Button(icon_name="go-previous", tooltip_text="Back", callback=Tab.nav_history, sensitive=False)
         multi = Adw.MultiLayoutView()
@@ -53,8 +53,8 @@ class Window(DataWindow):
         for i in (view, bookmarks_view): self.stack.add_child(i)
         for i, w in (("stack", self.stack), ("search", self.search), ("start", Gtk.Box()), ("menu", Button(t=Gtk.MenuButton, menu_model=self.__class__.menu, tooltip_text="Menu", icon_name="open-menu"))): multi.set_child(i, w)
         for i in (self.prev_button, self.next_button): multi.get_child("start").append(i)
-        wide_header = Adw.HeaderBar(title_widget=Adw.Clamp(hexpand=True, child=Adw.LayoutSlot.new("search"), maximum_size=650))
-        narrow_header = Adw.HeaderBar(show_title=False, show_end_title_buttons=False)
+        wide_header = Gtk.HeaderBar(title_widget=Adw.Clamp(hexpand=True, child=Adw.LayoutSlot.new("search"), maximum_size=650))
+        narrow_header = Gtk.HeaderBar(title_widget=Bin(), show_title_buttons=False)
         self.wide.add_top_bar(wide_header)
         for i in (Adw.LayoutSlot.new("search"), narrow_header): self.narrow.add_bottom_bar(i)
         for i, n in ((self.wide, "wide"), (self.narrow, "narrow")):
@@ -878,8 +878,8 @@ class PostEditor(PopupDialog):
 
     def __init__(self, posts):
         page = GroupsPage()
-        toolbar = Adw.ToolbarView(content=page)
-        header = Adw.HeaderBar()
+        toolbar = ToolbarView(content=page)
+        header = Gtk.HeaderBar()
         header.pack_end(PopupDialogButton())
         toolbar.add_top_bar(header)
         super().__init__(content=toolbar, dialog_kwargs={"content_width": 600, "content_height": 600}, window_kwargs={"default_width": 600, "default_height": 600})
@@ -934,7 +934,7 @@ class PostEditor(PopupDialog):
         else: return
         w = self.pick(x, y, Gtk.PickFlags.DEFAULT)
         if not w or isinstance(w, Gtk.Button) or w.get_ancestor(Gtk.Button): return
-        if w.get_ancestor(Adw.HeaderBar): self.close()
+        if w.get_ancestor(Gtk.HeaderBar): self.close()
 
     def on_key_pressed(e, v, kc, s):
         if v == Gdk.KEY_Escape: e.get_widget().get_root().close()
@@ -1166,7 +1166,7 @@ class Post(PostData):
     properties_extra = {"Tags": "DEFAULT \"[]\"", "Added": "INTEGER", "Created At": "INTEGER"}
     indexes = [("board", "id")]
 
-    before = GObject.Property(type=Adw.Bin)
+    before = GObject.Property(type=Bin)
     preview = GObject.Property(type=Gdk.Paintable)
     full = GObject.Property(type=Gdk.Paintable)
     media = GObject.Property(type=Media)
@@ -1212,7 +1212,7 @@ class Post(PostData):
         o = new
         super().__init__(post=o, css_name=self.__class__.__name__.lower(), overflow=Gtk.Overflow.HIDDEN)
         self.launch_url = launch_url
-        self.before = Adw.Bin(css_name="before", focusable=False, limit_events=True, sensitive=False, can_target=False, can_focus=False, focus_on_click=False, hexpand=True, vexpand=True)
+        self.before = Bin(css_name="before", focusable=False, limit_events=True, sensitive=False, can_target=False, can_focus=False, focus_on_click=False, hexpand=True, vexpand=True)
         self.add_overlay(self.before)
         if parent:
             if isinstance(parent, Masonry): parent.add(self)
@@ -1733,7 +1733,7 @@ class ChapterItem(ListItem):
         self.bindings.append(self.item.bind_property("title", box.get_first_child(), "label", DEFAULT_BIND))
         self.bindings.append(self.item.bind_property("subtitle", box.get_last_child(), "label", DEFAULT_BIND))
 
-class Chapters(Adw.Bin):
+class Chapters(Bin):
     model = GObject.Property(type=List)
 
     def __init__(self, chapters=None, data=""):
@@ -1885,10 +1885,10 @@ class Boards(Gtk.Popover, metaclass=BoardsMeta):
         l.append(Adw.ComboRow(title="Engine", model=Board.engines))
         item.bind_property("engine", l[-1], "selected", SYNC_BIND, self.__class__.engine_bind, self.__class__.engine_bind)
         for i in l: group.add(i)
-        header = Adw.HeaderBar()
+        header = Gtk.HeaderBar()
         header.pack_end(PopupDialogButton())
         header.pack_end(Button(icon_name="user-trash", tooltip_text="Delete Search", callback=self.__class__.prompt_delete))
-        edit = PopupDialog(content=Adw.ToolbarView(content=page), content_height=505, content_width=500)
+        edit = PopupDialog(content=ToolbarView(content=page), content_height=505, content_width=500)
         edit.get_content().add_top_bar(header)
         item.bind_property("name", edit, "title", DEFAULT_BIND)
         edit.present(Window.current)
@@ -3131,7 +3131,6 @@ search button { outline: none; font-weight: normal; }
 
 before { transition: box-shadow 0.4s, background-size 0.4s, background-image 0.4s; border-radius: 13px; background-repeat: no-repeat; background-position: center; background-size: 20%; color: white; box-shadow: 0 0 0 4px transparent inset; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3)); }
 tab > post before { background-size: 8%; }
-post { border-radius: 13px; }
 post.not-media { font-weight: bold; min-height: 200px; font-size: 20px; background: black; color: white; }
 tab > post { border-radius: 0px; }
 post:hover > replies { opacity: 1; }
