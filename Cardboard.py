@@ -2050,7 +2050,7 @@ class Search(Gtk.Box):
         if isinstance(q, str) and q and Search.autocomplete_site:
             try:
                 original_query = q
-                query = GLib.Uri.escape_string(original_query)
+                query = GLib.Uri.escape_string(original_query.lstrip("-"))
                 Task.invoke(self.add_css_class, "searching")
                 if Search.autocomplete_site == "Danbooru":
                     q = Online.Request(f"https://danbooru.donmai.us/autocomplete.json?search[query]={query}&search[type]=tag_query&limit={Search.limit}")
@@ -2058,7 +2058,7 @@ class Search(Gtk.Box):
                     q = Online.Request(f"https://gelbooru.com/index.php?page=autocomplete2&type=tag_query&term={query}&limit={Search.limit}")
                 q = q.decode() if q else None
                 q = json(q) if q else []
-                q = tuple({"label": f"{GLib.markup_escape_text(i['antecedent'])} → <b>{GLib.markup_escape_text(i['label'])}</b>" if "antecedent" in i else GLib.markup_escape_text(i["label"]), "value": i["value"]} for i in q)
+                q = tuple({"label": f"{GLib.markup_escape_text(i['antecedent'])} → <b>{GLib.markup_escape_text(i['label'])}</b>" if "antecedent" in i else GLib.markup_escape_text(i["label"]), "value": ("-" + i["value"]) if original_query.startswith("-") else i["value"]} for i in q)
                 Search.cache[original_query] = q
                 if len(q) < Search.limit:
                     Search.cache_complete.add(original_query)
