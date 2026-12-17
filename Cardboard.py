@@ -492,7 +492,7 @@ class Tab(DataWindowTabViewTab):
             for i in self.get_child().get_posts(): Task.invoke(i.set_size)
         if paintable:
             v = paintable
-        elif isinstance(self.get_child(), Adw.Spinner):
+        elif isinstance(self.get_child(), Spinner):
             v = None
         else:
             v = self.pick(self.get_width() / 2, self.get_height() / 2, Gtk.PickFlags.DEFAULT)
@@ -524,7 +524,7 @@ class Tab(DataWindowTabViewTab):
             Task.invoke(child.load_page, q, data)
         else:
             if isinstance(q[0], str) and not q[3]:
-                child = Adw.StatusPage(icon_name="edit-find-symbolic", title="No Results")
+                child = StatusPage(icon_name="edit-find-symbolic", title="No Results")
             elif q[3] and isinstance(q[0], str) and is_thread(q[0], engine):
                 child = Thread(q)
             post = q[0] if isinstance(q[0], dict) else None
@@ -582,7 +582,7 @@ class Tab(DataWindowTabViewTab):
             if not next_page and not paintable and hasattr(self.get_child(), "q") and self.get_child().q == q: return False
         if not next_page:
             self.unload()
-            self.set_child(Adw.Spinner())
+            self.set_child(Spinner())
         self.tab.set_loading(True)
         Extractor(self)
         return False
@@ -1515,7 +1515,7 @@ class Comment(Gtk.Box):
                 last = Gtk.Label(**self.args)
                 Task.invoke(self.append, last)
         for i in self:
-            if isinstance(i, Adw.Spinner): Task.invoke(i.unparent)
+            if isinstance(i, Spinner): Task.invoke(i.unparent)
 
     @staticmethod
     def open_link(label, uri):
@@ -1749,7 +1749,7 @@ class Chapters(Bin):
         box.append(overlay)
         super().__init__(css_name=self.__class__.__name__.lower(), child=box)
         self.count = data
-        overlay.add_overlay(Adw.StatusPage(icon_name="edit-find-symbolic", title="No Results"))
+        overlay.add_overlay(StatusPage(icon_name="edit-find-symbolic", title="No Results"))
         l.get_model().bind_property("n-items", overlay.get_last_child(), "visible", DEFAULT_BIND, invert_bool_bind)
         l.connect("activate", self.__class__.activate)
         l.set_factory(ChapterItem.factory)
