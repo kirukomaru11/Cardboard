@@ -1927,7 +1927,7 @@ class Boards(Gtk.Popover, metaclass=BoardsMeta):
     @staticmethod
     def prompt_delete(b):
         if len(Boards.list.default.get_model()) == 1: return Toast("At least one board is required")
-        delete = Prompt(callback=Boards.do_delete, appearance=Adw.ResponseAppearance.DESTRUCTIVE)
+        delete = Prompt(callback=Boards.do_delete, appearance=Prompt.DESTRUCTIVE)
         delete.dialog = PostEditor.get_self(b)
         delete.dialog.bind_property("title", delete, "heading", DEFAULT_BIND, Boards.prompt_heading)
         delete.present(Window.current)
