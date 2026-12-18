@@ -53,7 +53,7 @@ class Window(DataWindow):
         for i in (view, bookmarks_view): self.stack.add_child(i)
         for i, w in (("stack", self.stack), ("search", self.search), ("start", Gtk.Box()), ("menu", Button(t=Gtk.MenuButton, menu_model=self.__class__.menu, tooltip_text="Menu", icon_name="open-menu"))): multi.set_child(i, w)
         for i in (self.prev_button, self.next_button): multi.get_child("start").append(i)
-        wide_header = Gtk.HeaderBar(title_widget=Adw.Clamp(hexpand=True, child=Adw.LayoutSlot.new("search"), maximum_size=650))
+        wide_header = Gtk.HeaderBar(title_widget=Clamp(hexpand=True, child=Adw.LayoutSlot.new("search"), maximum_size=650))
         narrow_header = Gtk.HeaderBar(title_widget=Bin(), show_title_buttons=False)
         self.wide.add_top_bar(wide_header)
         for i in (Adw.LayoutSlot.new("search"), narrow_header): self.narrow.add_bottom_bar(i)
@@ -373,7 +373,7 @@ class Window(DataWindow):
         self = e.get_widget().get_root()
         if any(i.overview.get_open() for i in self.stack): return
         for i in e.v:
-            if isinstance(i, Gdk.Paintable): return Gtk.DragIcon.get_for_drag(d).set_child(Adw.Clamp(tightening_threshold=300, maximum_size=300, orientation=Gtk.Orientation.VERTICAL, child=Adw.Clamp(css_name="media", margin_top=10, margin_start=10, tightening_threshold=300, maximum_size=300, child=Gtk.Picture.new_for_paintable(i))))
+            if isinstance(i, Gdk.Paintable): return Gtk.DragIcon.get_for_drag(d).set_child(Clamp(maximum_size=300, orientation=Gtk.Orientation.VERTICAL, child=Clamp(css_name="media", margin_top=10, margin_start=10, maximum_size=300, child=Gtk.Picture.new_for_paintable(i))))
             if isinstance(i, Gdk.FileList): return Gtk.DragIcon.get_for_drag(d).set_child(Gtk.Label(margin_top=10, margin_start=10, label=i[0].get_uri(), css_classes=("title-4",), ellipsize=Pango.EllipsizeMode.END))
             if isinstance(i, Gtk.Label): Gtk.DragIcon.get_for_drag(d).set_child(Gtk.Label(margin_top=10, margin_start=10, label=i.get_label(), css_classes=("title-4",), ellipsize=Pango.EllipsizeMode.END))
 
@@ -886,13 +886,13 @@ class PostEditor(PopupDialog):
         for i in (self.window, self.dialog): Window.controller_init(i)
         self.posts = posts
 
-        group = Adw.PreferencesGroup()
+        group = RowsGroup()
         self.tags = TagRow(activate=self.__class__.tag_clicked)
         group.add(self.tags)
         group.add(Button(t=Adw.ButtonRow, callback=self.__class__.ai_autotag, title="AI Autotag", start_icon_name="tag"))
         page.add(group)
 
-        group = Adw.PreferencesGroup()
+        group = RowsGroup()
         self.id = Adw.EntryRow(title="ID")
         group.add(self.id)
         e = Gtk.PropertyExpression.new(Gtk.StringObject, None, "string")
@@ -900,7 +900,7 @@ class PostEditor(PopupDialog):
         group.add(self.board)
         page.add(group)
 
-        group = Adw.PreferencesGroup()
+        group = RowsGroup()
         self.source = URIRow(title="Source", placeholder="Source", multiple=False)
         group.add(self.source)
         self.file_url = URIRow(title="File URL", placeholder="File URL", multiple=False)
@@ -910,13 +910,13 @@ class PostEditor(PopupDialog):
         group.add(self.download)
         page.add(group)
 
-        group = Adw.PreferencesGroup()
+        group = RowsGroup()
         self.notes = TextRow(title="Notes")
         self.notes.add_css_class("notes")
         group.add(self.notes)
         page.add(group)
 
-        group = Adw.PreferencesGroup()
+        group = RowsGroup()
         self.added = DateRow(title="Added")
         group.add(self.added)
         self.created_at = DateRow(title="Created At")
@@ -1219,15 +1219,15 @@ class Post(PostData):
             elif hasattr(parent, "append"): parent.append(self)
             elif hasattr(parent, "set_child"): parent.set_child(self)
         self.uri = self.get_uri() if isinstance(self.get_parent(), Tab) else self.preview_uri
-        if self.get_ancestor(Reply) or self.get_ancestor(Adw.WrapBox): self.set_halign(Gtk.Align.START)
-        if self.get_ancestor(Adw.WrapBox): self.set_valign(Gtk.Align.START)
+        if self.get_ancestor(Reply) or self.get_ancestor(WrapBox): self.set_halign(Gtk.Align.START)
+        if self.get_ancestor(WrapBox): self.set_valign(Gtk.Align.START)
         if self.uri:
             self.media = Media(zoom=isinstance(parent, Tab), vexpand=True, hexpand=True, overflow=Gtk.Overflow.HIDDEN)
             if isinstance(parent, Masonry):
                 if replies: self.add_overlay(Gtk.Label(css_classes=["dark-blur-background"], css_name="replies", halign=Gtk.Align.START, valign=Gtk.Align.START, vexpand=True, label=str(replies)))
                 if comment:
                     self.set_child(Gtk.Box(orientation=Gtk.Orientation.VERTICAL))
-                    for i in (self.media, Adw.Clamp(css_name="intro", maximum_size=100, orientation=Gtk.Orientation.VERTICAL, child=Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, max_content_height=150, propagate_natural_height=True, child=Gtk.Viewport(valign=Gtk.Align.CENTER, child=Comment(comment, {"yalign": 0, "justify": Gtk.Justification.CENTER,}, { "halign": Gtk.Align.CENTER}))), valign=Gtk.Align.END)): self.get_child().append(i)
+                    for i in (self.media, Clamp(css_name="intro", maximum_size=100, orientation=Gtk.Orientation.VERTICAL, child=Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, max_content_height=150, propagate_natural_height=True, child=Gtk.Viewport(valign=Gtk.Align.CENTER, child=Comment(comment, {"yalign": 0, "justify": Gtk.Justification.CENTER,}, { "halign": Gtk.Align.CENTER}))), valign=Gtk.Align.END)): self.get_child().append(i)
                 else: self.set_child(self.media)
             else: self.set_child(self.media)
             paintables = get_paintables() + ([paintable] if paintable else [])
@@ -1258,7 +1258,7 @@ class Post(PostData):
     def start_task(widget, uri, headers=None, media_stream_args=None):
         headers = headers or {}
         if any(i in uri for i in ("mangadex.org",)): headers.update({"User-Agent": "Cardboard"})
-        # return PaintableTask(func=Post.finish_func, data=widget, uri=uri, media_stream_args=media_stream_args, headers=headers)
+        return PaintableTask(func=Post.finish_func, data=widget, uri=uri, media_stream_args=media_stream_args, headers=headers)
 
     def automatic_tags(self):
         t, defaults = [], ["absurdres", "animated", "animated_gif", "highres", "incredibly_absurdres", "lowres", "missing_file", "missing_thumbnail", "sound", "tagme", "tall_image", "video", "wide_image"]
@@ -1373,7 +1373,7 @@ class Post(PostData):
         if self.media and self.media.controls and isinstance(self.get_parent(), Tab): self.media.controls.playback_button.grab_focus()
 
     def set_size(self):
-        if self.get_root() and (self.get_ancestor(Reply) or self.get_ancestor(Adw.WrapBox)):
+        if self.get_root() and (self.get_ancestor(Reply) or self.get_ancestor(WrapBox)):
             p = self.get_paintable(displaying=True)
             if p:
                 n = 280
@@ -1498,7 +1498,7 @@ class Comment(Gtk.Box):
                     last.connect("activate-link", self.__class__.open_link)
                     Task.invoke(self.append, last)
             elif w:
-                wa = Adw.WrapBox(**self.wargs)
+                wa = WrapBox(**self.wargs)
                 for i in w:
                     last = wa.get_last_child()
                     if isinstance(last, Gtk.Label) and tuple(it for it in last.get_css_classes() if not it == "link") == tuple(it for it in i["css_classes"] if not it == "link"): last.set_label(last.get_label().strip() + " " + i["label"])
@@ -1602,7 +1602,7 @@ class Reply(Comment):
                 no.update(i)
                 medias.append(no)
         if len(medias) > 1:
-            bottom = Adw.WrapBox(child_spacing=8, line_spacing=8)
+            bottom = WrapBox(child_spacing=8, line_spacing=8)
             Task.invoke(self.append, bottom)
         else:
             bottom = self
@@ -1662,7 +1662,7 @@ class Manga(Gtk.ScrolledWindow):
         for i in self.get_child().get_child().get_child(): yield i
 
     def __init__(self, q):
-        clamp = Adw.Clamp(halign=Gtk.Align.CENTER, child=Gtk.Box(orientation=Gtk.Orientation.VERTICAL), unit=Adw.LengthUnit.PX)
+        clamp = Clamp(halign=Gtk.Align.CENTER, child=Gtk.Box(orientation=Gtk.Orientation.VERTICAL))
         if isinstance(q["File URL"], str):
             f = Gio.File.new_for_uri(q["File URL"])
             self.pages = tuple(f"archive://{f.peek_path()}|{GLib.DIR_SEPARATOR_S}{i}" for i in sorted(zipfile.ZipFile(f.peek_path(), "r").namelist(), key=alphabetical_sort))
@@ -1869,7 +1869,7 @@ class Boards(Gtk.Popover, metaclass=BoardsMeta):
         self.popdown()
         item = l.get_model().get_item(n)
         page = GroupsPage()
-        group = Adw.PreferencesGroup()
+        group = RowsGroup()
         page.add(group)
         l = []
         l.append(Adw.EntryRow(title="Name", text=item.name, show_apply_button=True))
@@ -3019,7 +3019,7 @@ def do_open_uri(p, r):
     uris = str_to_list(p.get_extra_child().get_row(0).get_text())
     if uris: open_files(uris)
 def open_uris(*_):
-    group = Adw.PreferencesGroup()
+    group = RowsGroup()
     group.add(URIRow())
     Prompt(callback=do_open_uri, confirm_callback=False, heading="Open URIs", extra_child=group).present(Window.current)
 
