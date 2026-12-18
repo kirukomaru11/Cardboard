@@ -53,8 +53,8 @@ class Window(DataWindow):
         for i in (view, bookmarks_view): self.stack.add_child(i)
         for i, w in (("stack", self.stack), ("search", self.search), ("start", Gtk.Box()), ("menu", Button(t=Gtk.MenuButton, menu_model=self.__class__.menu, tooltip_text="Menu", icon_name="open-menu"))): multi.set_child(i, w)
         for i in (self.prev_button, self.next_button): multi.get_child("start").append(i)
-        wide_header = Gtk.HeaderBar(title_widget=Clamp(hexpand=True, child=Adw.LayoutSlot.new("search"), maximum_size=650))
-        narrow_header = Gtk.HeaderBar(title_widget=Bin(), show_title_buttons=False)
+        wide_header = HeaderBar(title_widget=Clamp(hexpand=True, child=Adw.LayoutSlot.new("search"), maximum_size=650))
+        narrow_header = HeaderBar(title_widget=Bin(), show_title_buttons=False)
         self.wide.add_top_bar(wide_header)
         for i in (Adw.LayoutSlot.new("search"), narrow_header): self.narrow.add_bottom_bar(i)
         for i, n in ((self.wide, "wide"), (self.narrow, "narrow")):
@@ -866,7 +866,7 @@ class PostEditor(PopupDialog):
     bindings = GObject.Property(type=object)
     posts = GObject.Property(type=object)
     tags = GObject.Property(type=TagRow)
-    id = GObject.Property(type=Adw.EntryRow)
+    id = GObject.Property(type=EntryRow)
     board = GObject.Property(type=Adw.ComboRow)
     source = GObject.Property(type=URIRow)
     file_url = GObject.Property(type=URIRow)
@@ -879,7 +879,7 @@ class PostEditor(PopupDialog):
     def __init__(self, posts):
         page = GroupsPage()
         toolbar = ToolbarView(content=page)
-        header = Gtk.HeaderBar()
+        header = HeaderBar()
         header.pack_end(PopupDialogButton())
         toolbar.add_top_bar(header)
         super().__init__(content=toolbar, dialog_kwargs={"content_width": 600, "content_height": 600}, window_kwargs={"default_width": 600, "default_height": 600})
@@ -893,7 +893,7 @@ class PostEditor(PopupDialog):
         page.add(group)
 
         group = RowsGroup()
-        self.id = Adw.EntryRow(title="ID")
+        self.id = EntryRow(title="ID")
         group.add(self.id)
         e = Gtk.PropertyExpression.new(Gtk.StringObject, None, "string")
         self.board = Adw.ComboRow(title="Board", enable_search=True, search_match_mode=Gtk.StringFilterMatchMode.SUBSTRING, expression=e)
@@ -934,7 +934,7 @@ class PostEditor(PopupDialog):
         else: return
         w = self.pick(x, y, Gtk.PickFlags.DEFAULT)
         if not w or isinstance(w, Gtk.Button) or w.get_ancestor(Gtk.Button): return
-        if w.get_ancestor(Gtk.HeaderBar): self.close()
+        if w.get_ancestor(HeaderBar): self.close()
 
     def on_key_pressed(e, v, kc, s):
         if v == Gdk.KEY_Escape: e.get_widget().get_root().close()
@@ -1872,20 +1872,20 @@ class Boards(Gtk.Popover, metaclass=BoardsMeta):
         group = RowsGroup()
         page.add(group)
         l = []
-        l.append(Adw.EntryRow(title="Name", text=item.name, show_apply_button=True))
+        l.append(EntryRow(title="Name", text=item.name, show_apply_button=True))
         l[-1].connect("apply", self.__class__.change_name)
         for i in ("URL", "Append to Search"):
-            l.append(Adw.EntryRow(title=i))
+            l.append(EntryRow(title=i))
             if i == "URL": item.bind_property("engine", l[-1], "title", DEFAULT_BIND, self.__class__.url_title_bind)
             else: item.bind_property("engine", l[-1], "title", DEFAULT_BIND, self.__class__.append_to_search_title_bind)
             item.bind_property(i.lower().replace(" ", "-"), l[-1], "text", SYNC_BIND)
         for i in ("Search Autocomplete", "Launch Sources", "Download Favorites", "Download Thumbnails"):
-            l.append(Adw.SwitchRow(title=i))
+            l.append(SwitchRow(title=i))
             item.bind_property(i.lower().replace(" ", "-"), l[-1], "active", SYNC_BIND)
         l.append(Adw.ComboRow(title="Engine", model=Board.engines))
         item.bind_property("engine", l[-1], "selected", SYNC_BIND, self.__class__.engine_bind, self.__class__.engine_bind)
         for i in l: group.add(i)
-        header = Gtk.HeaderBar()
+        header = HeaderBar()
         header.pack_end(PopupDialogButton())
         header.pack_end(Button(icon_name="user-trash", tooltip_text="Delete Search", callback=self.__class__.prompt_delete))
         edit = PopupDialog(content=ToolbarView(content=page), content_height=505, content_width=500)
