@@ -281,12 +281,12 @@ class Window(DataWindow):
                         if w.get_paintable(displaying=True) == w.preview:
                             if w.full: w.finish_func(w.full, w.media)
                             else:
-                                w.media.picture.set_paintable(Adw.SpinnerPaintable.new(w))
+                                w.media.media_stream = None
                                 w.task = Post.start_task(w.media, w.get_uri(), media_stream_args={"volume": 0.8})
                         else:
                             if w.preview: w.finish_func(w.preview, w.media)
                             else:
-                                w.media.picture.set_paintable(Adw.SpinnerPaintable.new(w))
+                                w.media.media_stream = None
                                 w.task = Post.start_task(w.media, w.preview_uri)
             elif w.source and w.read_board("Launch Sources"): launch(w.source)
             elif not any(w in i.posts for i in PostEditor.get_all() if i.posts): w.toggle_favorite()
@@ -356,7 +356,7 @@ class Window(DataWindow):
                 e.v = []
             if w and w.file and exists(w.file): e.v.append(Gdk.FileList.new_from_list((Gio.File.new_for_uri(w.file),)))
             elif hasattr(w, "file_url") and "://" in w.file_url: e.v.append(Gdk.FileList.new_from_list((Gio.File.new_for_uri(w.file_url),)))
-        if hasattr(w, "get_paintable") and w.get_paintable() and not isinstance(w.get_paintable(), Adw.SpinnerPaintable):
+        if hasattr(w, "get_paintable") and w.get_paintable():
             e.v.insert(0, w.get_paintable())
             v = Paintable.to_value(w.get_paintable())
             if v: e.v.insert(0, v)
@@ -1258,7 +1258,7 @@ class Post(PostData):
     def start_task(widget, uri, headers=None, media_stream_args=None):
         headers = headers or {}
         if any(i in uri for i in ("mangadex.org",)): headers.update({"User-Agent": "Cardboard"})
-        return PaintableTask(func=Post.finish_func, data=widget, uri=uri, media_stream_args=media_stream_args, headers=headers)
+        # return PaintableTask(func=Post.finish_func, data=widget, uri=uri, media_stream_args=media_stream_args, headers=headers)
 
     def automatic_tags(self):
         t, defaults = [], ["absurdres", "animated", "animated_gif", "highres", "incredibly_absurdres", "lowres", "missing_file", "missing_thumbnail", "sound", "tagme", "tall_image", "video", "wide_image"]
@@ -1441,13 +1441,13 @@ class Context(Gtk.PopoverMenu):
             qs = []
             for i in posts:
                 if "Reload" in action:
-                    if isinstance(i, Gtk.Picture):
-                        i.set_paintable(Adw.SpinnerPaintable.new(i))
+                    if isinstance(i, Media):
+                        i.media_stream = None
                         i.task = Post.start_task(i, i.get_name())
                     else:
                         if not i.media:
                             i.media = Media(zoom=isinstance(i.get_parent(), Tab), overflow=Gtk.Overflow.HIDDEN)
-                        i.media.set_property("media-stream", None)
+                        i.media.media_stream = None
                         i.task = Post.start_task(i.media, i.get_uri() if isinstance(i.get_parent(), Tab) else i.preview_uri)
                 if "Toggle Favorite" in action: i.toggle_favorite()
                 elif "Favorite" in action: i.favorite()
@@ -1689,9 +1689,9 @@ class Manga(Gtk.ScrolledWindow):
                 Toast(f"{self.q[1]} of {len(self.pages)}")
                 return
             paintable = next((it for it in get_paintables() if it.uri == i), False)
-            ww = Gtk.Picture(name=i, hexpand=True, vexpand=True)
-            if paintable: ww.set_paintable(paintable)
-            else: ww.set_paintable(Adw.SpinnerPaintable.new(self))
+            ww = Media(name=i, hexpand=True, vexpand=True)
+            if paintable:
+                ww.media_stream = paintable
             if w: self.get_child().get_child().get_child().insert_child_after(ww, w)
             else:
                 if p == 2: self.get_child().get_child().get_child().prepend(ww)
