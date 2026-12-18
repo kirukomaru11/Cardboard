@@ -870,7 +870,7 @@ class PostEditor(PopupDialog):
     board = GObject.Property(type=Adw.ComboRow)
     source = GObject.Property(type=URIRow)
     file_url = GObject.Property(type=URIRow)
-    notes = GObject.Property(type=Adw.PreferencesRow)
+    notes = GObject.Property(type=TextRow)
     added = GObject.Property(type=DateRow)
     created_at = GObject.Property(type=DateRow)
 
@@ -1888,7 +1888,7 @@ class Boards(Gtk.Popover, metaclass=BoardsMeta):
         header = HeaderBar()
         header.pack_end(PopupDialogButton())
         header.pack_end(Button(icon_name="user-trash", tooltip_text="Delete Search", callback=self.__class__.prompt_delete))
-        edit = PopupDialog(content=ToolbarView(content=page), content_height=505, content_width=500)
+        edit = PopupDialog(content=ToolbarView(content=page), default_height=505, default_width=500)
         edit.get_content().add_top_bar(header)
         item.bind_property("name", edit, "title", DEFAULT_BIND)
         edit.present(Window.current)
@@ -1930,16 +1930,15 @@ class Boards(Gtk.Popover, metaclass=BoardsMeta):
         delete = Prompt(callback=Boards.do_delete, appearance=Prompt.DESTRUCTIVE)
         delete.dialog = PostEditor.get_self(b)
         delete.dialog.bind_property("title", delete, "heading", DEFAULT_BIND, Boards.prompt_heading)
-        delete.present(Window.current)
+        delete.present(delete.dialog.content.get_root())
 
     @staticmethod
     def change_name(w, p=None):
-        d = w.get_ancestor(Adw.Dialog)
-        if not d: return
         t = w.get_text()
         if not t: return Toast("Name can't be empty")
         if t in Boards.list.default.get_model(): return Toast(f"{t} already exists")
-        Boards.list.default.get_model()[d.get_title()].name = t
+        title = PopupDialog.get_self(w).title
+        Boards.list.default.get_model()[title].name = t
 
     def set_selected(self, name):
         l = [self.model.get_item(i).name for i in range(self.model.get_n_items())]
