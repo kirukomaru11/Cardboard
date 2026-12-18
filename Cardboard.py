@@ -39,38 +39,38 @@ class Window(DataWindow):
     stack = GObject.Property(type=Gtk.Stack)
     wide = GObject.Property(type=ToolbarView)
     narrow = GObject.Property(type=ToolbarView)
-    context_tab = GObject.Property(type=Adw.TabPage)
+    context_tab = GObject.Property(type=TabPage)
     context = GObject.Property(type=Gtk.Widget)
     def __init__(self, data=None, tab=False):
         super().__init__(data)
         self.stack = Gtk.Stack()
         self.search = Search()
-        self.wide, self.narrow = [ToolbarView(content=Adw.LayoutSlot.new("stack")) for _ in range(2)]
+        self.wide, self.narrow = [ToolbarView(content=LayoutSlot.new("stack")) for _ in range(2)]
         self.next_button = Button(icon_name="go-next", tooltip_text="Next", callback=Tab.nav_history, sensitive=False)
         self.prev_button = Button(icon_name="go-previous", tooltip_text="Back", callback=Tab.nav_history, sensitive=False)
-        multi = Adw.MultiLayoutView()
+        multi = MultiLayoutView()
         view, bookmarks_view = tuple(View(menu_model=Tab.context_menu, name=str(n + 1)) for n in range(2))
         for i in (view, bookmarks_view): self.stack.add_child(i)
         for i, w in (("stack", self.stack), ("search", self.search), ("start", Gtk.Box()), ("menu", Button(t=Gtk.MenuButton, menu_model=self.__class__.menu, tooltip_text="Menu", icon_name="open-menu"))): multi.set_child(i, w)
         for i in (self.prev_button, self.next_button): multi.get_child("start").append(i)
-        wide_header = HeaderBar(title_widget=Clamp(hexpand=True, child=Adw.LayoutSlot.new("search"), maximum_size=650))
+        wide_header = HeaderBar(title_widget=Clamp(hexpand=True, child=LayoutSlot.new("search"), maximum_size=650))
         narrow_header = HeaderBar(title_widget=Bin(), show_title_buttons=False)
         self.wide.add_top_bar(wide_header)
-        for i in (Adw.LayoutSlot.new("search"), narrow_header): self.narrow.add_bottom_bar(i)
+        for i in (LayoutSlot.new("search"), narrow_header): self.narrow.add_bottom_bar(i)
         for i, n in ((self.wide, "wide"), (self.narrow, "narrow")):
             ToolbarFullscreen(i)
-            multi.add_layout(Adw.Layout(content=i, name=n))
+            multi.add_layout(Layout(content=i, name=n))
         for i in (wide_header, narrow_header):
-            i.pack_start(Adw.LayoutSlot.new("start"))
-            i.pack_end(Adw.LayoutSlot.new("menu"))
+            i.pack_start(LayoutSlot.new("start"))
+            i.pack_end(LayoutSlot.new("menu"))
         wide_header.pack_start(Button(icon_name="tab-new", tooltip_text="New Tab", action_name="app.new-tab"))
         for i in self.stack:
-            i.bar = Adw.TabBar(autohide=i != bookmarks_view, view=i.get_child())
+            i.bar = TabBar(autohide=i != bookmarks_view, view=i.get_child())
             i.bar.get_first_child().connect("notify::reveal-child", self.__class__.reveal_tab_bar)
             self.wide.add_top_bar(i.bar)
-            i.overview = Adw.TabOverview(child=multi if i == view else view.overview, enable_new_tab=True, view=i.bar.get_view(), secondary_menu=Window.menu)
+            i.overview = TabOverview(child=multi if i == view else view.overview, enable_new_tab=True, view=i.bar.get_view(), secondary_menu=Window.menu)
             i.overview.connect("create-tab", self.__class__.overview_create_tab)
-            tb = Adw.TabButton(view=i.bar.get_view())
+            tb = TabButton(view=i.bar.get_view())
             if i == bookmarks_view: self.bind_property("second-view", tb, "visible", SYNC_BIND)
             tb.connect("clicked", self.__class__.tab_button_clicked)
             narrow_header.pack_start(tb)
@@ -78,7 +78,7 @@ class Window(DataWindow):
             i.connect("setup-menu", Tab.setup_menu)
             i.connect("create-window", self.__class__.create)
             i.connect("close-page", Tab.operation)
-        b = Adw.Breakpoint.new(Adw.BreakpointCondition.new_length(Adw.BreakpointConditionLengthType.MAX_WIDTH, 700, Adw.LengthUnit.PX))
+        b = Breakpoint.new(BreakpointCondition.new_length(BreakpointConditionLengthType.MAX_WIDTH, 700, LengthUnit.PX))
         for i in ("apply", "unapply"): b.connect(i, self.update_css_size)
         b.add_setter(multi, "layout-name", "narrow")
         self.add_breakpoint(b)
@@ -175,7 +175,7 @@ class Window(DataWindow):
             return True
         if Gdk.ModifierType.CONTROL_MASK in s and v == Gdk.KEY_f:
             self.stack.get_visible_child().overview.set_open(True)
-            self.stack.get_visible_child().overview.get_template_child(Adw.TabOverview, "search_button").set_active(True)
+            self.stack.get_visible_child().overview.get_template_child(TabOverview, "search_button").set_active(True)
             return True
         if Gdk.ModifierType.CONTROL_MASK in s and v == Gdk.KEY_v:
             c = self.get_display().get_clipboard()
@@ -197,7 +197,7 @@ class Window(DataWindow):
         for i in self.stack: self.__class__.reveal_tab_bar(i.bar.get_first_child())
 
     @staticmethod
-    def reveal_tab_bar(a, p=None): GLib.timeout_add(280, a.get_ancestor(Adw.TabBar).get_template_child(Adw.TabBar, "scrolled_window").get_hadjustment().set_value, 0)
+    def reveal_tab_bar(a, p=None): GLib.timeout_add(280, a.get_ancestor(TabBar).get_template_child(TabBar, "scrolled_window").get_hadjustment().set_value, 0)
 
     @staticmethod
     def on_drop_target_drop(e, v, x, y):
@@ -266,7 +266,7 @@ class Window(DataWindow):
             Task.invoke(e.reset)
         if isinstance(e, Gtk.GestureClick) and signal == "pressed" or isinstance(e, Gtk.GestureLongPress) and b != 1: return
         if not w or w.get_ancestor(Chapters) or w.get_ancestor(Gtk.Button): return
-        if w.get_ancestor(Adw.TabBar): return self.stack.set_visible_child(w.get_ancestor(Adw.TabBar).get_view().get_parent())
+        if w.get_ancestor(TabBar): return self.stack.set_visible_child(w.get_ancestor(TabBar).get_view().get_parent())
         if w.get_ancestor(Post):
             w = w.get_ancestor(Post)
         if not isinstance(w.get_parent(), Tab) and Gdk.ModifierType.CONTROL_MASK in e.get_current_event_state() and b == 1: return Context.action(post=w, action="Toggle Select")
@@ -612,13 +612,13 @@ class Tab(DataWindowTabViewTab):
 
     @staticmethod
     def operation(a, b=False, t=False):
-        view = a.get_parent() if isinstance(a, Adw.TabView) else Window.current.stack.get_visible_child()
+        view = a.get_parent() if isinstance(a, TabView) else Window.current.stack.get_visible_child()
         if not t:
-            t = b if isinstance(b, Adw.TabPage) else view.get_root().context_tab if "context" in a.get_name() else view.get_selected_page()
+            t = b if isinstance(b, TabPage) else view.get_root().context_tab if "context" in a.get_name() else view.get_selected_page()
             t = t.get_child()
         if not t: return
         view = t.get_ancestor(View)
-        a = a.get_ancestor(View) if isinstance(a, Adw.TabView) else a
+        a = a.get_ancestor(View) if isinstance(a, TabView) else a
         if isinstance(a, View) or isinstance(a, Gio.SimpleAction) and "close-tab" in a.get_name():
             Task.invoke(view.close_page, t.tab) if isinstance(a, Gio.SimpleAction) else None
             if t.history and not t.get_current_query() in Tab.closed: Tab.closed.append(t.get_current_query())
@@ -867,14 +867,14 @@ class PostEditor(PopupDialog):
     posts = GObject.Property(type=object)
     tags = GObject.Property(type=TagRow)
     id = GObject.Property(type=EntryRow)
-    board = GObject.Property(type=Adw.ComboRow)
+    board = GObject.Property(type=ComboRow)
     source = GObject.Property(type=URIRow)
     file_url = GObject.Property(type=URIRow)
     notes = GObject.Property(type=TextRow)
     added = GObject.Property(type=DateRow)
     created_at = GObject.Property(type=DateRow)
 
-    download = GObject.Property(type=Adw.ButtonRow)
+    download = GObject.Property(type=ButtonRow)
 
     def __init__(self, posts):
         page = GroupsPage()
@@ -889,14 +889,14 @@ class PostEditor(PopupDialog):
         group = RowsGroup()
         self.tags = TagRow(activate=self.__class__.tag_clicked)
         group.add(self.tags)
-        group.add(Button(t=Adw.ButtonRow, callback=self.__class__.ai_autotag, title="AI Autotag", start_icon_name="tag"))
+        group.add(Button(t=ButtonRow, callback=self.__class__.ai_autotag, title="AI Autotag", start_icon_name="tag"))
         page.add(group)
 
         group = RowsGroup()
         self.id = EntryRow(title="ID")
         group.add(self.id)
         e = Gtk.PropertyExpression.new(Gtk.StringObject, None, "string")
-        self.board = Adw.ComboRow(title="Board", enable_search=True, search_match_mode=Gtk.StringFilterMatchMode.SUBSTRING, expression=e)
+        self.board = ComboRow(title="Board", enable_search=True, search_match_mode=Gtk.StringFilterMatchMode.SUBSTRING, expression=e)
         group.add(self.board)
         page.add(group)
 
@@ -905,7 +905,7 @@ class PostEditor(PopupDialog):
         group.add(self.source)
         self.file_url = URIRow(title="File URL", placeholder="File URL", multiple=False)
         group.add(self.file_url)
-        self.download = Button(t=Adw.ButtonRow, callback=self.__class__.download)
+        self.download = Button(t=ButtonRow, callback=self.__class__.download)
         self.download.connect("map", self.__class__.map_download)
         group.add(self.download)
         page.add(group)
@@ -1882,7 +1882,7 @@ class Boards(Gtk.Popover, metaclass=BoardsMeta):
         for i in ("Search Autocomplete", "Launch Sources", "Download Favorites", "Download Thumbnails"):
             l.append(SwitchRow(title=i))
             item.bind_property(i.lower().replace(" ", "-"), l[-1], "active", SYNC_BIND)
-        l.append(Adw.ComboRow(title="Engine", model=Board.engines))
+        l.append(ComboRow(title="Engine", model=Board.engines))
         item.bind_property("engine", l[-1], "selected", SYNC_BIND, self.__class__.engine_bind, self.__class__.engine_bind)
         for i in l: group.add(i)
         header = HeaderBar()
@@ -3220,7 +3220,7 @@ def main():
             "Reopen Closed": "app.reopen-tab",
             "Overview": "app.overview",
             "Move to Second Bar": "app.move-or-fav",
-            **Adw.TabView.shortcuts
+            **TabView.default_shortcuts
         },
         "Window": {
             "New": "app.new-window",
