@@ -145,6 +145,7 @@ class Window(DataWindow):
     @staticmethod
     def on_key_pressed(e, v, kc, s):
         self = e.get_widget().get_root()
+        if self.get_visible_dialog(): return
         if v == Gdk.KEY_Escape:
             if self.search.autocomplete.get_mapped(): return
             if self.search.boards and self.search.boards.get_mapped():
@@ -882,8 +883,7 @@ class PostEditor(PopupDialog):
         header = HeaderBar()
         header.pack_end(PopupDialogButton())
         toolbar.add_top_bar(header)
-        super().__init__(content=toolbar, dialog_kwargs={"content_width": 600, "content_height": 600}, window_kwargs={"default_width": 600, "default_height": 600})
-        for i in (self.window, self.dialog): Window.controller_init(i)
+        super().__init__(content=toolbar, default_width=600, default_height=600)
         self.posts = posts
 
         group = RowsGroup()
@@ -961,8 +961,6 @@ class PostEditor(PopupDialog):
             self.bindings.append(post.bind_property("file-url", self.file_url, "text", SYNC_BIND))
             self.bindings.append(post.bind_property("notes", self.notes, "text", SYNC_BIND))
             self.bindings.append(post.bind_property("tags", self.tags, "tags", SYNC_BIND))
-            if "colored" in post.get_root().get_css_classes(): self.window.add_css_class("colored")
-            else: self.window.remove_css_class("colored")
         else:
             self.set_title(f"{len(self.posts)} posts")
             l = [i.name for i in Boards]
@@ -989,7 +987,6 @@ class PostEditor(PopupDialog):
             if any(len(i.tags) != len(l) for i in self.posts): l.append("{{Different}}")
             self.tags.tags = l
             self.bindings.append((self.tags, self.tags.connect("notify::tags", self.__class__.tags_changed)))
-            self.window.remove_css_class("colored")
 
     @staticmethod
     def tags_changed(b, p):
@@ -3230,7 +3227,7 @@ def main():
         },
         "Picture" : Picture.shortcuts,
         "Media Controls": MediaControls.shortcuts,
-        "Catalog/Manga/Thread": handle_scroll.shortcuts
+        "Catalog / Manga / Thread": handle_scroll.shortcuts
        },
        data=DATA_INIT,
        file_open=file_open,
