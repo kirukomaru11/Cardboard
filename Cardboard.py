@@ -36,14 +36,14 @@ class Window(DataWindow):
     prev_button = GObject.Property(type=Gtk.Button)
     next_button = GObject.Property(type=Gtk.Button)
     search = GObject.Property(type=Gtk.Widget)
-    stack = GObject.Property(type=Gtk.Stack)
+    stack = GObject.Property(type=Stack)
     wide = GObject.Property(type=ToolbarView)
     narrow = GObject.Property(type=ToolbarView)
     context_tab = GObject.Property(type=TabPage)
     context = GObject.Property(type=Gtk.Widget)
     def __init__(self, data=None, tab=False):
         super().__init__(data)
-        self.stack = Gtk.Stack()
+        self.stack = Stack()
         self.search = Search()
         self.wide, self.narrow = [ToolbarView(content=LayoutSlot.new("stack")) for _ in range(2)]
         self.next_button = Button(icon_name="go-next", tooltip_text="Next", callback=Tab.nav_history, sensitive=False)
@@ -232,7 +232,7 @@ class Window(DataWindow):
     @staticmethod
     def tab_button_clicked(b):
         if not b.get_view().get_n_pages(): Tab.create(view=b.get_view())
-        b.get_view().get_ancestor(Gtk.Stack).set_visible_child(b.get_view().get_parent())
+        b.get_view().get_ancestor(Stack).set_visible_child(b.get_view().get_parent())
         b.get_view().get_parent().overview.set_open(not b.get_view().get_parent().overview.get_open())
 
     @staticmethod
