@@ -1665,7 +1665,7 @@ class Manga(Gtk.ScrolledWindow):
             self.pages = tuple(f"archive://{f.peek_path()}|{GLib.DIR_SEPARATOR_S}{i}" for i in sorted(zipfile.ZipFile(f.peek_path(), "r").namelist(), key=alphabetical_sort))
         else:
             self.pages = q["File URL"]
-        for i in ("maximum-size", "tightening-threshold"): Window.current.bind_property("manga-width", clamp, i, DEFAULT_BIND)
+        Window.current.bind_property("manga-width", clamp, "maximum-size", DEFAULT_BIND)
         super().__init__(css_name=self.__class__.__name__.lower(), focusable=True, child=Gtk.Viewport(child=clamp, vscroll_policy=Gtk.ScrollablePolicy.NATURAL))
         Task.invoke(self.load_pages)
         self.connect("edge-reached", self.__class__.load_pages)
