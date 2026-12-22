@@ -78,10 +78,9 @@ class Window(DataWindow):
             i.connect("setup-menu", Tab.setup_menu)
             i.connect("create-window", self.__class__.create)
             i.connect("close-page", Tab.operation)
-        b = Breakpoint.new(BreakpointCondition.new_length(BreakpointConditionLengthType.MAX_WIDTH, 700, LengthUnit.PX))
-        for i in ("apply", "unapply"): b.connect(i, self.update_css_size)
-        b.add_setter(multi, "layout-name", "narrow")
-        self.add_breakpoint(b)
+        self.add_callback(self.remove_small, at_min_width=700)
+        self.add_callback(self.add_small, at_max_width=699)
+        self.add_setter(multi, "layout-name", "narrow", at_max_width=700)
         self.stack.connect("notify::visible-child", self.__class__.child_changed)
         self.__class__.child_changed(self.stack, None)
         self.set_content(self.stack.get_last_child().overview)
@@ -187,10 +186,6 @@ class Window(DataWindow):
                 c.read_text_async(None, self.__class__.clipboard_read_text)
                 return True
         return handle_scroll(content, v, s) if content else None
-
-    def update_css_size(self, b):
-        if not self.get_current_breakpoint(): Task.invoke(self.add_css_class, "small")
-        else: Task.invoke(self.remove_css_class, "small")
 
     @staticmethod
     def on_map(self):
