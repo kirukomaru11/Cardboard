@@ -63,7 +63,7 @@ class Window(DataWindow):
         for i in (wide_header, narrow_header):
             i.pack_start(LayoutSlot.new("start"))
             i.pack_end(LayoutSlot.new("menu"))
-        wide_header.pack_start(Button(icon_name="tab-new", tooltip_text="New Tab", action_name="app.new-tab"))
+        wide_header.pack_start(TabButton())
         for i in self.stack:
             i.bar = TabBar(autohide=i != bookmarks_view, view=i.get_child())
             i.bar.get_first_child().connect("notify::reveal-child", self.__class__.reveal_tab_bar)
@@ -72,7 +72,6 @@ class Window(DataWindow):
             i.overview.connect("create-tab", self.__class__.overview_create_tab)
             tb = TabButton(view=i.bar.get_view())
             if i == bookmarks_view: self.bind_property("second-view", tb, "visible", SYNC_BIND)
-            tb.connect("clicked", self.__class__.tab_button_clicked)
             narrow_header.pack_start(tb)
             i.set_menu_model(Tab.context_menu)
             i.connect("setup-menu", Tab.setup_menu)
@@ -223,12 +222,6 @@ class Window(DataWindow):
             return Gdk.DragAction.MOVE
         self.highlight = None
         return Gdk.DragAction.COPY
-
-    @staticmethod
-    def tab_button_clicked(b):
-        if not b.get_view().get_n_pages(): Tab.create(view=b.get_view())
-        b.get_view().get_ancestor(Stack).set_visible_child(b.get_view().get_parent())
-        b.get_view().get_parent().overview.set_open(not b.get_view().get_parent().overview.get_open())
 
     @staticmethod
     def overview_create_tab(*_): return Tab.create().tab
