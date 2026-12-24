@@ -2998,14 +2998,10 @@ def open_files(files):
 
 def activate(a): return Window.current.present() if Window.current else open_files(ARGS[1:])
 def file_open(a, files, *_): open_files(files)
-def do_open_uri(p, r):
-    if r != "confirm": return
-    uris = str_to_list(p.get_extra_child().get_row(0).get_text())
+def do_open_uri(p):
+    uris = str_to_list(p.get_text())
     if uris: open_files(uris)
-def open_uris(*_):
-    group = RowsGroup()
-    group.add(URIRow())
-    Prompt(callback=do_open_uri, confirm_callback=False, heading="Open URIs", extra_child=group).present(Window.current)
+def open_uris(*_): EntryPrompt(callback=do_open_uri, uri=True).present(Window.current)
 
 def download(*_):
     selected_child = Window.current.stack.get_visible_child().get_selected_page().get_child().get_child()
