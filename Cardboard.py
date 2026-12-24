@@ -258,8 +258,10 @@ class Window(DataWindow):
         if w.get_ancestor(TabBar): return self.stack.set_visible_child(w.get_ancestor(TabBar).get_view().get_parent())
         if w.get_ancestor(Post):
             w = w.get_ancestor(Post)
+        elif w.get_ancestor(Media):
+            w = w.get_ancestor(Media)
         if not isinstance(w.get_parent(), Tab) and Gdk.ModifierType.CONTROL_MASK in e.get_current_event_state() and b == 1: return Context.action(post=w, action="Toggle Select")
-        if not (isinstance(w, Post) or isinstance(w, Gtk.Picture)): return
+        if not (isinstance(w, Post) or isinstance(w, Media)): return
         if b == 1 and isinstance(w, Post) and not (isinstance(e, Gtk.GestureLongPress) and "small" in self.get_css_classes()):
             if w.media and isinstance(w.media.picture, Picture) and any(i.get_mapped() for i in w.media.picture.get_parent() if isinstance(i, Gtk.Scrollbar)): return
             if isinstance(e, Gtk.GestureLongPress): PostEditor.show([w])
@@ -280,7 +282,7 @@ class Window(DataWindow):
             elif w.source and w.read_board("Launch Sources"): launch(w.source)
             elif not any(w in i.posts for i in PostEditor.get_all() if i.posts): w.toggle_favorite()
         elif b == 2: Context.action(post=w, action="Open in New Tab")
-        elif (b == 3 or isinstance(e, Gtk.GestureLongPress)) and (w.get_ancestor(Manga) and isinstance(w, Gtk.Picture) or w.get_ancestor(Post)):
+        elif (b == 3 or isinstance(e, Gtk.GestureLongPress)) and (w.get_ancestor(Manga) and isinstance(w, Media) or w.get_ancestor(Post)):
             p = w.get_ancestor(Thread) or w.get_ancestor(Catalog) or w.get_ancestor(Manga)
             posts = [i for i in p.get_posts() if "selected" in i.get_css_classes()] if "selected" in w.get_css_classes() and hasattr(p, "get_posts") else [w]
             menu = Menu()
@@ -1568,7 +1570,13 @@ class Reply(Comment):
         t = []
         if _id: t.append(_id)
         if country: t.append(country_name)
-        label = " ".join([GLib.DateTime.new_from_unix_utc(o.get("Created At", GLib.DateTime.new_now_utc().to_unix())).to_local().format("%x (%a) %T"), f"No.{self.get_name().rsplit('_', 1)[-1]}"])
+        num = self.get_name().rsplit("_", 1)[-1]
+        classes = { 2: "dubs", 3: "trips", 4: "quads", 5: "quints", 6: "sexts" }
+        if num.isdigit():
+            if len(set(num)) == 1: self.add_css_class("get")
+            count = len(num) - len(num.rstrip(num[-1]))
+            if count in classes: self.add_css_class(classes[count])
+        label = " ".join([GLib.DateTime.new_from_unix_utc(o.get("Created At", GLib.DateTime.new_now_utc().to_unix())).to_local().format("%x (%a) %T"), f"No.{num}"])
         for i in full:
             if f"&gt;&gt;{self.get_name()}" in (self.__class__.get_prop(i, "comment") or ""):
                 l = f"&gt;&gt;{i.get('ID', '0')}"
@@ -1647,14 +1655,14 @@ class Manga(Gtk.ScrolledWindow):
         for i in self.get_child().get_child().get_child(): yield i
 
     def __init__(self, q):
-        clamp = Clamp(halign=Gtk.Align.CENTER, child=Gtk.Box(orientation=Gtk.Orientation.VERTICAL))
+        clamp = Clamp(halign=Gtk.Align.CENTER, child=Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.START), valign=Gtk.Align.START)
         if isinstance(q["File URL"], str):
             f = Gio.File.new_for_uri(q["File URL"])
             self.pages = tuple(f"archive://{f.peek_path()}|{GLib.DIR_SEPARATOR_S}{i}" for i in sorted(zipfile.ZipFile(f.peek_path(), "r").namelist(), key=alphabetical_sort))
         else:
             self.pages = q["File URL"]
         Window.current.bind_property("manga-width", clamp, "maximum-size", DEFAULT_BIND)
-        super().__init__(css_name=self.__class__.__name__.lower(), focusable=True, child=Gtk.Viewport(child=clamp, vscroll_policy=Gtk.ScrollablePolicy.NATURAL))
+        super().__init__(propagate_natural_height=True, css_name=self.__class__.__name__.lower(), focusable=True, child=Gtk.Viewport(child=clamp, vscroll_policy=Gtk.ScrollablePolicy.NATURAL))
         Task.invoke(self.load_pages)
         self.connect("edge-reached", self.__class__.load_pages)
         self.get_vadjustment().connect("value-changed", self.sync_page)
@@ -1674,7 +1682,7 @@ class Manga(Gtk.ScrolledWindow):
                 Toast(f"{self.q[1]} of {len(self.pages)}")
                 return
             paintable = next((it for it in get_paintables() if it.uri == i), False)
-            ww = Media(name=i, hexpand=True, vexpand=True)
+            ww = Media(name=i)
             if paintable:
                 ww.media_stream = paintable
             if w: self.get_child().get_child().get_child().insert_child_after(ww, w)
@@ -1687,7 +1695,8 @@ class Manga(Gtk.ScrolledWindow):
 
     def sync_page(self, adjustment):
         widget = self.pick(self.get_width() / 2, self.get_height() / 2, Gtk.PickFlags.DEFAULT)
-        if isinstance(widget, Gtk.Picture) and widget.get_parent() == self.get_child().get_child().get_child():
+        if widget and widget.get_ancestor(Media):
+            widget = widget.get_ancestor(Media)
             v = self.pages.index(widget.get_name()) + 1
             t = self.get_ancestor(Tab)
             if t and v != self.q[1]:
@@ -3068,6 +3077,7 @@ label.code { font-family: monospace; }
 
 thread viewport > box { border-spacing: 10px; font-size: 20px; margin-bottom: 10px; }
 reply { transition: background-color 0.3s; margin: 0px 10px; border-radius: 10px; padding: 10px; background: var(--shade-color); }
+reply .spinner { min-width: 300px; }
 reply header { border-spacing: 8px; }
 reply.op { background: none; margin: 0px; padding: 0px 10px; }
 thread reply.highlight { background: color-mix(in srgb, var(--shade-color) 90%, var(--window-fg-color)); }
@@ -3137,12 +3147,16 @@ no-repeat center / 16%;
 :not(tab) > .preview.chapter:hover before { box-shadow: 0 0 0 4px var(--purple-1) inset; }
 .small :not(tab) > .preview.parent.child before,
 :not(tab) > .preview.parent.child:hover before { box-shadow: 0 0 0 4px var(--red-1) inset; }
-window.small:not(.Cardboard) :not(tab) > post.preview.starred before,
-window:not(.Cardboard) :not(tab) > post.preview.starred:hover before { box-shadow: 0 0 0 4px var(--yellow-3) inset; }
-window.small :not(tab) > post.preview.local-preview.local before,
-window :not(tab) > post.preview.local-preview.local:hover before { box-shadow: 0 0 0 4px var(--dark-1) inset; }
-window manga picture.selected { outline: 4px var(--blue-2) solid; }
-window post.selected before { box-shadow: 0 0 0 4px var(--blue-2) inset; }
+.cardboard-window.small:not(.Cardboard) :not(tab) > post.preview.starred before,
+.cardboard-window:not(.Cardboard) :not(tab) > post.preview.starred:hover before { box-shadow: 0 0 0 4px var(--yellow-3) inset; }
+.cardboard-window.small :not(tab) > post.preview.local-preview.local before,
+.cardboard-window :not(tab) > post.preview.local-preview.local:hover before { box-shadow: 0 0 0 4px var(--dark-1) inset; }
+manga media,
+manga media picture { border-radius: 0px; }
+manga .spinner { min-height: 400px; }
+.cardboard-window manga media.selected { outline: 4px var(--blue-2) solid; }
+
+.cardboard-window post.selected before { box-shadow: 0 0 0 4px var(--blue-2) inset; }
 post.removing before {
 background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" height="300px" viewBox="0 0 16 16" width="300px"><path d="m 8 0 c -0.429688 0 -0.8125 0.273438 -0.949219 0.683594 l -1.449219 4.339844 l -4.589843 -0.015626 c -0.4375 0 -0.828125 0.28125 -0.9609378 0.695313 c -0.1328124 0.417969 0.0195313 0.871094 0.3789068 1.125 l 3.625 2.554687 l -1.5 4.285157 c -0.140626 0.40625 -0.011719 0.855469 0.328124 1.121093 c 0.335938 0.261719 0.804688 0.285157 1.164063 0.050782 l 4.003906 -2.59375 l 3.898438 2.589844 c 0.355469 0.234374 0.824219 0.21875 1.164062 -0.046876 c 0.339844 -0.261718 0.472657 -0.714843 0.332031 -1.117187 l -1.503906 -4.289063 l 3.644532 -2.578124 c 0.351562 -0.25 0.503906 -0.703126 0.371093 -1.113282 c -0.128906 -0.414062 -0.511719 -0.695312 -0.945312 -0.699218 l -4.660157 -0.015626 l -1.402343 -4.285156 c -0.132813 -0.410156 -0.515625 -0.68749975 -0.949219 -0.691406 z m -0.007812 4.1875 l 0.683593 2.097656 c 0.136719 0.410156 0.515625 0.6875 0.945313 0.6875 l 2.253906 0.007813 l -1.703125 1.203125 c -0.363281 0.257812 -0.511719 0.726562 -0.363281 1.148437 l 0.765625 2.191407 l -1.964844 -1.304688 c -0.332031 -0.21875 -0.761719 -0.222656 -1.097656 -0.007812 l -2.101563 1.363281 l 0.785156 -2.242188 c 0.148438 -0.421875 -0.003906 -0.890625 -0.367187 -1.148437 l -1.652344 -1.164063 l 2.144531 0.007813 c 0.429688 0 0.816407 -0.277344 0.949219 -0.683594 z m 0 0" fill="#FFFFFF60"/></svg>')
 no-repeat center / 40%;
@@ -3156,10 +3170,10 @@ tab > post.adding before { background-size: 12%; }
 .small .adding before,
 .small .removing before { background-size: 40%; }
 
-sheet,
-window,
-controls.toolbar.card,
-toolbarview.overview { transition: background 0.4s ease; }
+.cardboard-window,
+.cardboard-window sheet,
+.cardboard-window controls.toolbar.card,
+.cardboard-window toolbarview.overview { transition: background 0.4s ease; }
 .colored {
   --scrollbar-outline-color: rgb(0 0 0 / 25%);
   --accent-color: var(--color-1);
