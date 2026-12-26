@@ -33,8 +33,8 @@ class Window(DataWindow):
     properties = ["manga_width", "fullscreen", "second_view"]
 
     drop_target_gtypes = (Gdk.FileList, Gio.File, Gtk.Label)
-    prev_button = GObject.Property(type=Gtk.Button)
-    next_button = GObject.Property(type=Gtk.Button)
+    prev_button = GObject.Property(type=PreviousButton)
+    next_button = GObject.Property(type=NextButton)
     search = GObject.Property(type=Gtk.Widget)
     stack = GObject.Property(type=Stack)
     wide = GObject.Property(type=ToolbarView)
