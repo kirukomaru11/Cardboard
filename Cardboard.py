@@ -46,8 +46,8 @@ class Window(DataWindow):
         self.stack = Stack()
         self.search = Search()
         self.wide, self.narrow = [ToolbarView(content=LayoutSlot.new("stack")) for _ in range(2)]
-        self.next_button = Button(icon_name="go-next", tooltip_text="Next", callback=Tab.nav_history, sensitive=False)
-        self.prev_button = Button(icon_name="go-previous", tooltip_text="Back", callback=Tab.nav_history, sensitive=False)
+        self.next_button =  NextButton(callback=Tab.nav_history)
+        self.prev_button = PreviousButton(callback=Tab.nav_history)
         multi = MultiLayoutView()
         view, bookmarks_view = tuple(View(menu_model=Tab.context_menu, name=str(n + 1)) for n in range(2))
         for i in (view, bookmarks_view): self.stack.add_child(i)
