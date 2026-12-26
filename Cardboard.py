@@ -3171,7 +3171,7 @@ tab > post.adding before { background-size: 12%; }
 .small .removing before { background-size: 40%; }
 
 .cardboard-window,
-.cardboard-window sheet,
+.cardboard-window dialog > :first-child,
 .cardboard-window controls.toolbar.card,
 .cardboard-window toolbarview.overview { transition: background 0.4s ease; }
 .colored {
@@ -3182,7 +3182,7 @@ tab > post.adding before { background-size: 12%; }
   --card-bg-color: rgb(255 255 255 / 4%);
 }
 .colored,
-.colored sheet {
+.colored dialog > :first-child {
   background: linear-gradient(to bottom right, color-mix(in srgb, var(--color-1) 45%, transparent), transparent),
     linear-gradient(to bottom left, color-mix(in srgb, var(--color-2) 45%, transparent), transparent),
     linear-gradient(to top, color-mix(in srgb, var(--color-3) 45%, transparent), transparent),
