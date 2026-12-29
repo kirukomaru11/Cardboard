@@ -2768,11 +2768,14 @@ class Extractor(GObject.Object):
         self.count = "end"
 
     def url_from_url(self, force_engine=False):
+        bd = Boards.list.default.get_model()[self.board]
         if self.engine == "vichan":
             if "/res/" in self.current_url:
                 self.current_url = self.current_url.rsplit(".", 1)[0] + ".json"
             elif not "/src/" in self.current_url:
                 self.current_url = self.current_url.strip("/") + "/catalog.json"
+            if self.engine == bd.engine:
+                self.current_url += (bd.append_to_search or "")
             return
         if self.engine == "FoolFuuka":
             if "/_/api/chan" in self.current_url: return
@@ -2788,6 +2791,8 @@ class Extractor(GObject.Object):
         if self.engine == "Gelbooru" and "id=" in self.current_url: self.url_from_query("id:" + self.current_url.split("id=")[-1].split("&")[0], "https://" + self.current_url.split("https://", 1)[-1].split("/",1)[0])
         if self.engine == "Moebooru" and "/post/show/" in self.current_url: self.url_from_query("id:" + self.current_url.split("?")[0].split("/post/show/")[-1].split("/")[0], "https://" + self.current_url.split("https://", 1)[-1].split("/",1)[0])
         if self.engine in ("Danbooru", "Gelbooru", "Moebooru") and (force_engine or "?" in self.current_url and "tags=" in self.current_url): self.url_from_query(GLib.Uri.parse_params(self.current_url.split("?")[-1], -1, "&", GLib.UriParamsFlags.NONE)["tags"].replace(" + ", " ") if "?" in self.current_url and "tags=" in self.current_url else "", "https://" + self.current_url.split("https://", 1)[-1].split("/",1)[0])
+        if self.engine == bd.engine:
+            self.current_url += (bd.append_to_search or "")
 
     def url_from_query(self, query, url):
         if is_online(query):
