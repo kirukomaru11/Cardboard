@@ -66,7 +66,6 @@ class Window(DataWindow):
         wide_header.pack_start(TabButton())
         for i in self.stack:
             i.bar = TabBar(autohide=i != bookmarks_view, view=i.get_child())
-            i.bar.get_first_child().connect("notify::reveal-child", self.__class__.reveal_tab_bar)
             self.wide.add_top_bar(i.bar)
             i.overview = TabOverview(child=multi if i == view else view.overview, enable_new_tab=True, view=i.bar.get_view(), secondary_menu=Window.menu)
             i.overview.connect("create-tab", self.__class__.overview_create_tab)
@@ -104,14 +103,18 @@ class Window(DataWindow):
                 i.setdefault("Board", "Favorites")
                 Tab.create(view=v, query=i["Query"], page=i["Page"], board=i["Board"])
         if not tab and not self.stack.get_first_child().get_selected_page(): Tab.create(view=self.stack.get_first_child())
-        bookmarks_view.bar.get_first_child().bind_property("reveal-child", self.stack.get_first_child().bar, "autohide", INVERT_BIND)
-        bookmarks_view.bar.get_first_child().connect("notify::reveal-child", self.__class__.review_second_bar)
-        self.bind_property("second-view", bookmarks_view.bar.get_first_child(), "reveal-child", DEFAULT_BIND)
+        bookmarks_view.bar.bind_property("reveal-child", self.stack.get_first_child().bar, "autohide", INVERT_BIND)
+        bookmarks_view.bar.connect("notify::reveal-child", self.__class__.reveal_second_bar)
+        self.bind_property("second-view", bookmarks_view.bar, "reveal-child", DEFAULT_BIND)
         self.present()
 
     @staticmethod
-    def review_second_bar(r, *_):
+    def reveal_second_bar(r, *_):
         if r.get_reveal_child() and r.get_root() and not r.get_root().second_view: r.set_reveal_child(False)
+
+    @staticmethod
+    def on_map(self):
+        self.stack.get_visible_child().page_changed()
 
     @staticmethod
     def on_gesture_drag_drag_begin(e, x, y):
@@ -185,14 +188,6 @@ class Window(DataWindow):
                 c.read_text_async(None, self.__class__.clipboard_read_text)
                 return True
         return handle_scroll(content, v, s) if content else None
-
-    @staticmethod
-    def on_map(self):
-        self.stack.get_visible_child().page_changed()
-        for i in self.stack: self.__class__.reveal_tab_bar(i.bar.get_first_child())
-
-    @staticmethod
-    def reveal_tab_bar(a, p=None): GLib.timeout_add(280, a.get_ancestor(TabBar).get_template_child(TabBar, "scrolled_window").get_hadjustment().set_value, 0)
 
     @staticmethod
     def on_drop_target_drop(e, v, x, y):
@@ -3055,14 +3050,14 @@ INFO = {
 }
 
 APP_CSS = r"""
+tabbar:not(.visible) tabbox > tab { margin-left: 0px; border: none;}
+tabbar:not(.visible) tabbox > tab:not(:hover) { background: none; }
+tabbar:not(.visible) tabbox > tab:selected:not(:hover) > button.tab-close-button { opacity: 0; }
+
 .toolbar-fullscreen chapters entry { margin-top: 8px; }
 chapters > box { border-spacing: 8px; }
 chapters listview { font-size: 24px; }
 chapters listview row { margin-bottom: 8px; }
-tabbar:not(.visible) separator { opacity: 0; }
-tabbar:not(.visible) tab:selected:not(:hover) { background: none; }
-tabbar:not(.visible) tab:selected:not(:hover) button,
-tabbar:not(.visible) tab:selected:not(:hover) button image { -gtk-icon-source: none; -gtk-icon-size: 1px; opacity: 0; padding: 0px; margin: 0px; min-height: 0px; min-width: 0px; }
 
 label.quote, label.greentext { color: var(--green-3); }
 label.rquote { color: var(--red-2); font-style: italic; }
