@@ -65,10 +65,8 @@ class Window(DataWindow):
             i.pack_end(LayoutSlot.new("menu"))
         wide_header.pack_start(TabButton())
         for i in self.stack:
-            i.bar = TabBar(autohide=i != bookmarks_view, view=i.get_child())
+            i.bar = TabBar(autohide=i != bookmarks_view, view=i)
             self.wide.add_top_bar(i.bar)
-            i.overview = TabOverview(child=multi if i == view else view.overview, enable_new_tab=True, view=i.bar.get_view(), secondary_menu=Window.menu)
-            i.overview.connect("create-tab", self.__class__.overview_create_tab)
             tb = TabButton(view=i.bar.get_view())
             if i == bookmarks_view: self.bind_property("second-view", tb, "visible", SYNC_BIND)
             narrow_header.pack_start(tb)
@@ -81,7 +79,10 @@ class Window(DataWindow):
         self.add_setter(multi, "layout-name", "narrow", at_max_width=700)
         self.stack.connect("notify::visible-child", self.__class__.child_changed)
         self.__class__.child_changed(self.stack, None)
-        self.set_content(self.stack.get_last_child().overview)
+        overview = TabOverview(child=multi, enable_new_tab=True, secondary_menu=Window.menu)
+        overview.connect("create-tab", Tab.create)
+        self.add_actions(("overview", self.__class__.toggle_overview, "<primary><shift>o"))
+        self.set_content(overview)
         for i in ("second-view", "fullscreen"):
             self.add_stateful_actions((i, get_variant(getattr(self, i.replace("-", "_")))))
             self.bind_property(i, self.lookup_action(i), "state", SYNC_BIND, variant_bind, unpack_bind)
@@ -109,6 +110,12 @@ class Window(DataWindow):
         self.present()
 
     @staticmethod
+    def toggle_overview(a, p, self):
+        v = not self.get_content().open
+        self.get_content().view = self.stack.get_visible_child()
+        self.get_content().open = not self.get_content().open
+
+    @staticmethod
     def reveal_second_bar(r, *_):
         if r.get_reveal_child() and r.get_root() and not r.get_root().second_view: r.set_reveal_child(False)
 
@@ -120,7 +127,7 @@ class Window(DataWindow):
     def on_gesture_drag_drag_begin(e, x, y):
         if e.get_current_button() != 1: return
         self = e.get_widget()
-        if any(i.overview.get_open() for i in self.stack): return
+        if self.get_content().get_open(): return
         w = self.pick(x, y, Gtk.PickFlags.DEFAULT)
         self.drag_begin = None if not w or not w.get_ancestor(Manga) else w
         self.last_drag_value = (0, 0)
@@ -130,7 +137,7 @@ class Window(DataWindow):
     def on_gesture_drag_drag_update(e, x, y):
         if e.get_current_button() != 1: return
         self = e.get_widget()
-        if any(i.overview.get_open() for i in self.stack): return
+        if self.get_content().get_open(): return
         if getattr(self, "drag_begin", False) and getattr(self, "last_drag_value", None):
             px, py = self.last_drag_value
             v = self.get_root().manga_width + x - px
@@ -147,6 +154,8 @@ class Window(DataWindow):
     def on_key_pressed(e, v, kc, s):
         self = e.get_widget().get_root()
         if self.get_visible_dialog(): return
+        r = self.stack.get_visible_child().handle_shortcut(v, s)
+        if r: return r
         if v == Gdk.KEY_Escape:
             if self.search.autocomplete.get_mapped(): return
             if self.search.boards and self.search.boards.get_mapped():
@@ -174,10 +183,6 @@ class Window(DataWindow):
                 for i in content.get_posts(): i.remove_css_class("selected")
             else:
                 for i in content.get_posts(): Task.invoke(i.add_css_class, "selected")
-            return True
-        if Gdk.ModifierType.CONTROL_MASK in s and v == Gdk.KEY_f:
-            self.stack.get_visible_child().overview.set_open(True)
-            self.stack.get_visible_child().overview.get_template_child(TabOverview, "search_button").set_active(True)
             return True
         if Gdk.ModifierType.CONTROL_MASK in s and v == Gdk.KEY_v:
             c = self.get_display().get_clipboard()
@@ -210,16 +215,13 @@ class Window(DataWindow):
     def on_drop_target_motion(e, x, y):
         self = e.get_widget().get_root()
         if getattr(self, "highlight", False): self.highlight.remove_css_class("highlight")
-        if any(i.overview.get_open() for i in self.stack): return
+        if self.get_content().get_open(): return
         self.highlight = self.get_widget_at_popover(self.search.boards, x, y)
         if self.highlight and not self.highlight.get_ancestor(Gtk.Button):
             self.highlight.add_css_class("highlight")
             return Gdk.DragAction.MOVE
         self.highlight = None
         return Gdk.DragAction.COPY
-
-    @staticmethod
-    def overview_create_tab(*_): return Tab.create().tab
 
     @staticmethod
     def on_click(e, *args):
@@ -250,7 +252,7 @@ class Window(DataWindow):
             Task.invoke(e.reset)
         if isinstance(e, Gtk.GestureClick) and signal == "pressed" or isinstance(e, Gtk.GestureLongPress) and b != 1: return
         if not w or w.get_ancestor(Chapters) or w.get_ancestor(Gtk.Button): return
-        if w.get_ancestor(TabBar): return self.stack.set_visible_child(w.get_ancestor(TabBar).get_view().get_parent())
+        if w.get_ancestor(TabBar): return self.stack.set_visible_child(w.get_ancestor(TabBar).get_view())
         if w.get_ancestor(Post):
             w = w.get_ancestor(Post)
         elif w.get_ancestor(Media):
@@ -323,7 +325,7 @@ class Window(DataWindow):
     @staticmethod
     def on_drag_source_prepare(e, x, y):
         self = e.get_widget().get_root()
-        if any(i.overview.get_open() for i in self.stack): return
+        if self.get_content().get_open(): return
         w = self.get_widget_at_popover(self.search.boards, x, y)
         if w and not w.get_ancestor(Gtk.Button):
             e.v = [w]
@@ -357,7 +359,7 @@ class Window(DataWindow):
     @staticmethod
     def on_drag_source_drag_begin(e, d):
         self = e.get_widget().get_root()
-        if any(i.overview.get_open() for i in self.stack): return
+        if self.get_content().get_open(): return
         for i in e.v:
             if isinstance(i, Gdk.Paintable): return Gtk.DragIcon.get_for_drag(d).set_child(Clamp(maximum_size=300, orientation=Gtk.Orientation.VERTICAL, child=Clamp(css_name="media", margin_top=10, margin_start=10, maximum_size=300, child=Gtk.Picture.new_for_paintable(i))))
             if isinstance(i, Gdk.FileList): return Gtk.DragIcon.get_for_drag(d).set_child(Gtk.Label(margin_top=10, margin_start=10, label=i[0].get_uri(), css_classes=("title-4",), ellipsize=Pango.EllipsizeMode.END))
@@ -366,7 +368,7 @@ class Window(DataWindow):
     @staticmethod
     def on_drag_source_drag_end(e, d, de):
         self = e.get_widget().get_root()
-        if any(i.overview.get_open() for i in self.stack): return
+        if self.get_content().get_open(): return
         e.set_content(None)
         e.set_actions(Gdk.DragAction.NONE)
         if hasattr(self, "highlight") and self.highlight: self.highlight.remove_css_class("highlight")
@@ -406,7 +408,7 @@ class Tab(DataWindowTabViewTab):
     index = GObject.Property(type=int, minimum=0)
     closed = []
 
-    context_menu = Menu({"!a": Menu({"New Tab": "new-tab", "New Window": "new-window", "Reopen Closed Tab": "reopen-tab"}), "!b": Menu({"Move to Other View": "context-move-or-fav", "Close Tab": "context-close"})})
+    context_menu = Menu({"!a": Menu({"New Tab": "new-tab", "New Window": "new-window", "Reopen Closed Tab": "reopen-tab"}), "!b": Menu({"Move to Other View": "context-move-or-fav", "Close Tab": "context-close-tab"})})
 
     query = GObject.Property(type=str, default="")
     page = GObject.Property(type=int, minimum=0, default=1)
@@ -3016,10 +3018,6 @@ def download(*_):
     selected_child = Window.current.stack.get_visible_child().get_selected_page().get_child().get_child()
     if isinstance(selected_child, Post): selected_child.download()
 
-def overview(*_):
-    visible_child = Window.current.stack.get_visible_child()
-    visible_child.overview.set_open(not visible_child.overview.get_open())
-
 def reopen_tab(*_):
     if Tab.closed:
         q = Tab.closed.pop(-1)
@@ -3173,7 +3171,7 @@ tab > post.adding before { background-size: 12%; }
 .cardboard-window,
 .cardboard-window dialog > :first-child,
 .cardboard-window controls.toolbar.card,
-.cardboard-window toolbarview.overview { transition: background 0.4s ease; }
+.cardboard-window taboverview > * { transition: background 0.4s ease; }
 .colored {
   --scrollbar-outline-color: rgb(0 0 0 / 25%);
   --accent-color: var(--color-1);
@@ -3181,7 +3179,7 @@ tab > post.adding before { background-size: 12%; }
   --popover-bg-color: color-mix(in srgb, var(--color-2), var(--window-bg-color) 60%);
   --card-bg-color: rgb(255 255 255 / 4%);
 }
-.colored,
+.colored taboverview > *,
 .colored dialog > :first-child {
   background: linear-gradient(to bottom right, color-mix(in srgb, var(--color-1) 45%, transparent), transparent),
     linear-gradient(to bottom left, color-mix(in srgb, var(--color-2) 45%, transparent), transparent),
@@ -3189,7 +3187,7 @@ tab > post.adding before { background-size: 12%; }
     var(--window-bg-color);
 }
 .colored controls.toolbar.card { background: color-mix(in srgb, var(--color-3), transparent 60%); }
-.colored toolbarview.overview { background: none; }"""
+"""
 
 DATA_INIT = (Board, Post, Tab, Window)
 
@@ -3213,7 +3211,7 @@ def main():
             "New": "app.new-tab",
             "Close": "app.close-tab",
             "Reopen Closed": "app.reopen-tab",
-            "Overview": "app.overview",
+            "Overview": "win.overview",
             "Move to Second Bar": "app.move-or-fav",
             **TabView.default_shortcuts
         },
@@ -3233,7 +3231,6 @@ def main():
        actions=(
         ("open-uris", open_uris, "<primary>o"),
         ("download", download, "<primary>s"),
-        ("overview", overview, "<primary><shift>o"),
         ("reopen-tab", reopen_tab, "<primary><shift>t"),
         ("new-window", Window.create, "<primary>n"),
         ("new-tab", Tab.create, "<primary>t"),
@@ -3244,10 +3241,11 @@ def main():
     App.default.add_action(Gio.SimpleAction.new("context", get_variant("str").get_type()))
     App.default.lookup_action("context").connect("activate", Context.activate)
     App.default.set_accels_for_action("win.fullscreen", ["F11"])
+    App.default.set_accels_for_action("win.overview", ["<primary><shift>o"])
     App.default.set_accels_for_action("win.second-view", ["<primary><shift>b"])
     App.default.data.set_default(table="Boards", conditions="Name = 'Favorites'", values=("Favorites",), names=("Name",))
     App.default.lookup_action("reopen-tab").set_enabled(False)
-    Window.menu = Menu({"!a": Menu({"Open URIs": "open-uris"}), "!b": Menu({"Fullscreen": "win.fullscreen", "Second View": "win.second-view", "New Window": "new-window", "View Open Tabs": "overview", "Reopen Closed Tab": "reopen-tab"}), "!c": App.default.default_menu})
+    Window.menu = Menu({"!a": Menu({"Open URIs": "open-uris"}), "!b": Menu({"Fullscreen": "win.fullscreen", "Second View": "win.second-view", "New Window": "new-window", "View Open Tabs": "win.overview", "Reopen Closed Tab": "reopen-tab"}), "!c": App.default.default_menu})
     Boards.list.default.get_model().extend(App.default.data.read(table="Boards", return_dict=True, force_tuple=True))
     App.default.main(css=APP_CSS)
 
