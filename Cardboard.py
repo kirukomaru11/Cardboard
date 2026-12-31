@@ -1700,7 +1700,7 @@ class Manga(Gtk.ScrolledWindow):
                 self.q[1] = v
                 t.set_current_query(self.q)
                 t.get_root().search.page = v
-                Task.invoke(Palette.set_colors, widget.get_paintable())
+                Palette.set_colors(widget.get_paintable())
 
 class Chapter(ListObject):
     title = GObject.Property(type=str)
@@ -2297,6 +2297,24 @@ class Extractor(GObject.Object):
             self.response_to_object()
         elif "404" in self.text and "What you are looking for is not here." in self.text or "/official/images/404.png" in self.text and "Click me to go home" in self.text:
             Task.invoke(Toast, f"{u} returned 404")
+            return
+        if "class=\"wp-manga-chapter-img" in self.text:
+            l = []
+            for i in self.text.split("wp-manga-chapter-img")[:-1]: l.append("https://" + i.rsplit("https://", 1)[-1].split("\"", 1)[0])
+            self.current_catalog = [{"File URL": l}]
+            return
+        if "mx-auto w-full" in self.text and "href=\"/static/mangareader/" in self.text:
+            l = []
+            for i in self.text.split("mx-auto w-full")[:-1]: l.append("https://" + i.rsplit("https://", 1)[-1].split("\"", 1)[0])
+            self.current_catalog = [{"File URL": l}]
+            return
+        if "div class=\"read-content" in self.text:
+            self.text = self.text.split("div class=\"read-content", 1)[-1].split("</div>", 1)[0]
+            l = []
+            for i in self.text.split("<img"):
+                a = get_attribute(i, "src", default="").split("\"", 1)[0]
+                if a: l.append(a)
+            self.current_catalog = [{"File URL": l}]
             return
         if 'id="chapter-images"' in self.text:
             l = []
