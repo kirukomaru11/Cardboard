@@ -49,7 +49,7 @@ class Window(DataWindow):
         self.next_button =  NextButton(callback=Tab.nav_history)
         self.prev_button = PreviousButton(callback=Tab.nav_history)
         multi = MultiLayoutView()
-        view, bookmarks_view = tuple(View(menu_model=Tab.context_menu, name=str(n + 1)) for n in range(2))
+        view, bookmarks_view = tuple(View(tab_page_class=Tab, menu_model=Tab.context_menu, name=str(n + 1)) for n in range(2))
         for i in (view, bookmarks_view): self.stack.add_child(i)
         for i, w in (("stack", self.stack), ("search", self.search), ("start", Gtk.Box()), ("menu", Button(t=Gtk.MenuButton, menu_model=self.__class__.menu, tooltip_text="Menu", icon_name="open-menu"))): multi.set_child(i, w)
         for i in (self.prev_button, self.next_button): multi.get_child("start").append(i)
@@ -168,7 +168,7 @@ class Window(DataWindow):
             if v == Gdk.KEY_Return and self.get_focus().get_ancestor(Search):
                 if self.get_focus() != self.search.query: return self.search.text_activate(self.search, None, s)
             return
-        content = self.stack.get_visible_child().get_selected_page().get_child().get_child() if self.stack.get_visible_child().get_selected_page() else False
+        content = self.stack.get_visible_child().get_selected_page().get_child() if self.stack.get_visible_child().get_selected_page() else False
         if content and Gdk.ModifierType.CONTROL_MASK in s and v == Gdk.KEY_e:
             if isinstance(content, Post):
                 PostEditor.show([content])
@@ -419,7 +419,7 @@ class Tab(DataWindowTabViewTab):
     def __init__(self, view, query, page, board):
         v = view or Window.current.stack.get_visible_child()
         view = view or Window.current.stack.get_first_child()
-        current_tab = v.get_selected_page().get_child() if v and v.get_selected_page() else False
+        current_tab = v.get_selected_page() if v and v.get_selected_page() else False
         q = [query, page, board, ()]
         q2 = current_tab.get_current_query() if current_tab and current_tab.history else ["", 1, "Favorites", ()]
         for n, i in enumerate(q2):
@@ -432,10 +432,10 @@ class Tab(DataWindowTabViewTab):
         else:
             load = False
             history = [q]
-        super().__init__(view=view, query=q[0] if type(q[0]) == str else json_string(q[0]), page=q[1], board=q[2], history=history, css_name="tab", focusable=True)
+        super().__init__(view=view, query=q[0] if type(q[0]) == str else json_string(q[0]), page=q[1], board=q[2], history=history, css_name="tab")
         if load: self.load(paintable=current_tab.get_child().get_paintable())
         else: self.update_title()
-        if isinstance(q[0], dict): self.tab.set_keyword(repr(q[0]))
+        if isinstance(q[0], dict): self.set_keyword(repr(q[0]))
 
     def get_current_query(self):
         if self.history and len(self.history) > self.index: return self.history[self.index]
@@ -447,7 +447,7 @@ class Tab(DataWindowTabViewTab):
             self.index = 0
         self.history[self.index] = q
         self.query = q[0] if type(q[0]) == str else json_string(q[0])
-        if isinstance(q[0], dict): self.tab.set_keyword(repr(q[0]))
+        if isinstance(q[0], dict): self.set_keyword(repr(q[0]))
         self.page = q[1]
         self.board = q[2]
 
@@ -503,7 +503,7 @@ class Tab(DataWindowTabViewTab):
             t = str(q[0])
         if hasattr(self.get_child(), "total") and isinstance(self.get_child().total, int) and self.get_child().total > 0:
             t += f" ({self.get_child().total})"
-        self.tab.set_title(t.strip() + f" ({q[2]})")
+        self.set_title(t.strip() + f" ({q[2]})")
 
     def content(self, q, engine, data, paintable, next_page):
         child = None
@@ -532,10 +532,9 @@ class Tab(DataWindowTabViewTab):
         child.q = q
         child.engine = engine
         Task.invoke(self.update_title)
-        Task.invoke(self.tab.set_loading, False)
-        if self.get_mapped():
-            Task.invoke(self.sync)
-            Task.invoke(self.grab_focus)
+        Task.invoke(self.set_loading, False)
+        if self.get_mapped(): Task.invoke(self.sync)
+        Task.invoke(self.grab_focus)
 
     @staticmethod
     def create(*_, view=False, query=False, page=False, board=False): return Tab(view, query, page, board)
@@ -545,7 +544,7 @@ class Tab(DataWindowTabViewTab):
 
     @staticmethod
     def nav_history(b):
-        tab = b.get_root().stack.get_visible_child().get_selected_page().get_child()
+        tab = b.get_root().stack.get_visible_child().get_selected_page()
         if not b.get_sensitive() or not tab: return
         if "next" in b.get_icon_name():
             if not tab.history or tab.index >= len(tab.history): return tab.sync()
@@ -571,7 +570,7 @@ class Tab(DataWindowTabViewTab):
         if not next_page:
             self.unload()
             self.set_child(Spinner())
-        self.tab.set_loading(True)
+        self.set_loading(True)
         Extractor(self)
         return False
 
@@ -600,23 +599,22 @@ class Tab(DataWindowTabViewTab):
 
     @staticmethod
     def operation(a, b=False, t=False):
-        view = a.get_parent() if isinstance(a, TabView) else Window.current.stack.get_visible_child()
+        view = a if isinstance(a, TabView) else Window.current.stack.get_visible_child()
         if not t:
             t = b if isinstance(b, TabPage) else view.get_root().context_tab if "context" in a.get_name() else view.get_selected_page()
-            t = t.get_child()
         if not t: return
         view = t.get_ancestor(View)
         a = a.get_ancestor(View) if isinstance(a, TabView) else a
         if isinstance(a, View) or isinstance(a, Gio.SimpleAction) and "close-tab" in a.get_name():
-            Task.invoke(view.close_page, t.tab) if isinstance(a, Gio.SimpleAction) else None
+            Task.invoke(t.unload)
+            Task.invoke(view.close_page, t) if isinstance(a, Gio.SimpleAction) else None
             if t.history and not t.get_current_query() in Tab.closed: Tab.closed.append(t.get_current_query())
             Task.invoke(App.default.lookup_action("reopen-tab").set_enabled, bool(Tab.closed))
-            Task.invoke(t.unload)
         if "move-or-fav" in a.get_name():
             if not "context" in a.get_name() and isinstance(t.get_child(), Post): t.get_child().toggle_favorite()
             else:
                 nv = view.get_next_sibling() if view.get_next_sibling() != None else view.get_prev_sibling()
-                view.transfer_page(t.tab, nv, nv.get_n_pages())
+                view.transfer_page(t, nv, nv.get_n_pages())
 
     @staticmethod
     def get_all():
@@ -638,7 +636,7 @@ class Catalog(Masonry):
     def get_posts(self): return tuple(i for i in self if isinstance(i, Post))
 
     def load_more(self, p=3):
-        if p == 3 and not self.get_parent().tab.get_loading():
+        if p == 3 and not self.get_parent().get_loading():
             if isinstance(self.count, int) and not self.q[3] and (self.total == 0 and self.count == 0 or self.q[1] >= total_pages(self.total, self.count)): return
             if not self.q[3] and not self.count == "end" or self.q[3] and self.count == "end":
                 self.q[1] += 1
@@ -1102,7 +1100,7 @@ class PostEditor(PopupDialog):
         if not window: return
         view = window.stack.get_visible_child()
         match b:
-            case 1: view.get_selected_page().get_child().load(query=w.tag, page=1, board=self.posts[0].board)
+            case 1: view.get_selected_page().load(query=w.tag, page=1, board=self.posts[0].board)
             case 2: Tab.create(view=window.stack.get_first_child(), query=w.tag, page=1, board=self.posts[0].board)
 
     @staticmethod
@@ -1227,7 +1225,7 @@ class Post(PostData):
             else: self.set_child(Gtk.Label(label=o["Notes"] if o["Notes"] else f"Post {self.id} ({self.board})\nNo notes or file URL", wrap=True, justify=Gtk.Justification.CENTER))
             self.automatic_tags()
         if self.exists and self.read_board("Download Favorites"): Task.invoke(self.download, True)
-        if isinstance(parent, Tab): parent.tab.set_keyword(repr(self.dict))
+        if isinstance(parent, Tab): parent.set_keyword(repr(self.dict))
 
     def do_dispose(self):
         if hasattr(self.full, "pause"): Task.invoke(self.full.pause)
@@ -1334,7 +1332,9 @@ class Post(PostData):
         if isinstance(p.get_parent(), Tab) or p.get_ancestor(Manga):
             if not hasattr(mediastream, "colors") and not (isinstance(mediastream, MediaStream) and not mediastream.has_video):
                 mediastream.colors = Palette.from_paintable(mediastream)
-            if p.get_mapped() and p.get_parent().get_first_child() == p: Task.invoke(p.get_ancestor(Tab).sync, mediastream)
+            if p.get_mapped() and p.get_parent().get_first_child() == p:
+                Task.invoke(p.get_ancestor(Tab).sync, mediastream)
+                Task.invoke(p.get_ancestor(Tab).grab_focus)
         if isinstance(w, Media): Task.invoke(w.set_property, "media-stream", mediastream)
         if isinstance(w, Gtk.Picture): Task.invoke(w.set_paintable, mediastream)
         if hasattr(p, "set_size"): Task.invoke(p.set_size)
@@ -1375,7 +1375,7 @@ class Post(PostData):
         if any(i in url for i in ("mangadex.org",)): headers.update({"User-Agent": "Cardboard"})
         b = Online.Request(url, headers=headers)
         set_contents(file, contents=b)
-        if self.get_root(): Task.invoke(self.get_ancestor(Tab).tab.set_loading, False)
+        if self.get_root(): Task.invoke(self.get_ancestor(Tab).set_loading, False)
         for i in PostEditor.get_all(): PostEditor.map_download(i.download)
 
     def download(self, automatic=False):
@@ -1386,7 +1386,7 @@ class Post(PostData):
             for i in files:
                 launch(i[0], folder=True)
                 return
-        if self.get_root(): self.get_ancestor(Tab).tab.set_loading(True)
+        if self.get_root(): self.get_ancestor(Tab).set_loading(True)
         for i in files:
             if not i[1]: continue
             f = Gio.File.new_for_uri(i[0])
@@ -1659,7 +1659,7 @@ class Manga(Gtk.ScrolledWindow):
         else:
             self.pages = q["File URL"]
         Window.current.bind_property("manga-width", clamp, "maximum-size", DEFAULT_BIND)
-        super().__init__(propagate_natural_height=True, css_name=self.__class__.__name__.lower(), focusable=True, child=Gtk.Viewport(child=clamp, vscroll_policy=Gtk.ScrollablePolicy.NATURAL))
+        super().__init__(propagate_natural_height=True, css_name=self.__class__.__name__.lower(), child=Gtk.Viewport(child=clamp, vscroll_policy=Gtk.ScrollablePolicy.NATURAL))
         Task.invoke(self.load_pages)
         self.connect("edge-reached", self.__class__.load_pages)
         self.get_vadjustment().connect("value-changed", self.sync_page)
@@ -1751,7 +1751,7 @@ class Chapters(Bin):
     def load_more(sw, p=3):
         self = sw.get_ancestor(Chapters)
         if not self: return
-        if p == 3 and not self.get_ancestor(Tab).tab.get_loading():
+        if p == 3 and not self.get_ancestor(Tab).get_loading():
             if getattr(self, "count", False): self.get_ancestor(Tab).load(next_page=True)
 
     def load_page(self, q=None, data=""):
@@ -3033,7 +3033,7 @@ def do_open_uri(p):
 def open_uris(*_): EntryPrompt(callback=do_open_uri, uri=True).present(Window.current)
 
 def download(*_):
-    selected_child = Window.current.stack.get_visible_child().get_selected_page().get_child().get_child()
+    selected_child = Window.current.stack.get_visible_child().get_selected_page().get_child()
     if isinstance(selected_child, Post): selected_child.download()
 
 def reopen_tab(*_):
