@@ -159,9 +159,6 @@ class Window(DataWindow):
             if self.search.boards and self.search.boards.get_mapped():
                 self.search.boards.popdown()
                 return True
-            if "toolbar-fullscreen" in self.get_css_classes() and self.search.get_ancestor(Gtk.Revealer).get_reveal_child():
-                self.search.get_ancestor(Gtk.Revealer).set_reveal_child(False)
-                return True
         if isinstance(self.get_focus(), Gtk.Editable) or isinstance(self.get_focus(), Gtk.TextView):
             if v == Gdk.KEY_Return and self.get_focus().get_ancestor(Search):
                 if self.get_focus() != self.search.query: return self.search.text_activate(self.search, None, s)
@@ -912,6 +909,7 @@ class PostEditor(PopupDialog):
         page.add(group)
         self.start()
         self.present()
+        Task.invoke(self.tags.grab_focus)
 
     def on_click(e, *args):
         self = PostEditor.get_self(e.get_widget())
