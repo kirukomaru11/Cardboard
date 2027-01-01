@@ -49,7 +49,7 @@ class Window(DataWindow):
         self.next_button =  NextButton(callback=Tab.nav_history)
         self.prev_button = PreviousButton(callback=Tab.nav_history)
         multi = MultiLayoutView()
-        view, bookmarks_view = tuple(View(tab_page_class=Tab, menu_model=Tab.context_menu, name=str(n + 1)) for n in range(2))
+        view, bookmarks_view = tuple(TabView(tab_page_class=Tab, menu_model=Tab.context_menu, name=str(n + 1)) for n in range(2))
         for i in (view, bookmarks_view): self.stack.add_child(i)
         for i, w in (("stack", self.stack), ("search", self.search), ("start", Gtk.Box()), ("menu", Button(t=Gtk.MenuButton, menu_model=self.__class__.menu, tooltip_text="Menu", icon_name="open-menu"))): multi.set_child(i, w)
         for i in (self.prev_button, self.next_button): multi.get_child("start").append(i)
@@ -192,7 +192,6 @@ class Window(DataWindow):
             elif "gchararray" in c.get_formats().to_string():
                 c.read_text_async(None, self.__class__.clipboard_read_text)
                 return True
-        return handle_scroll(content, v, s) if content else None
 
     @staticmethod
     def on_drop_target_drop(e, v, x, y):
@@ -391,7 +390,7 @@ class Window(DataWindow):
     @staticmethod
     def clipboard_read_text(cl, r): open_files(cl.read_text_finish(r).split("\n"))
 
-class View(DataTabView):
+class TabView(DataTabView):
     def page_changed(self):
         if not self.get_mapped() or not self.current: return
         tab = self.current
@@ -603,9 +602,8 @@ class Tab(DataWindowTabViewTab):
         if not t:
             t = b if isinstance(b, TabPage) else view.get_root().context_tab if "context" in a.get_name() else view.get_selected_page()
         if not t: return
-        view = t.get_ancestor(View)
-        a = a.get_ancestor(View) if isinstance(a, TabView) else a
-        if isinstance(a, View) or isinstance(a, Gio.SimpleAction) and "close-tab" in a.get_name():
+        view = t.get_ancestor(TabView)
+        if isinstance(a, TabView) or isinstance(a, Gio.SimpleAction) and "close-tab" in a.get_name():
             Task.invoke(t.unload)
             Task.invoke(view.close_page, t) if isinstance(a, Gio.SimpleAction) else None
             if t.history and not t.get_current_query() in Tab.closed: Tab.closed.append(t.get_current_query())
@@ -1209,7 +1207,7 @@ class Post(PostData):
                 if replies: self.add_overlay(Gtk.Label(css_classes=["dark-blur-background"], css_name="replies", halign=Gtk.Align.START, valign=Gtk.Align.START, vexpand=True, label=str(replies)))
                 if comment:
                     self.set_child(Gtk.Box(orientation=Gtk.Orientation.VERTICAL))
-                    for i in (self.media, Clamp(css_name="intro", maximum_size=100, orientation=Gtk.Orientation.VERTICAL, child=Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, max_content_height=150, propagate_natural_height=True, child=Gtk.Viewport(valign=Gtk.Align.CENTER, child=Comment(comment, {"yalign": 0, "justify": Gtk.Justification.CENTER,}, { "halign": Gtk.Align.CENTER}))), valign=Gtk.Align.END)): self.get_child().append(i)
+                    for i in (self.media, Clamp(css_name="intro", maximum_size=100, orientation=Gtk.Orientation.VERTICAL, child=ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, max_content_height=150, propagate_natural_height=True, child=Gtk.Viewport(valign=Gtk.Align.CENTER, child=Comment(comment, {"yalign": 0, "justify": Gtk.Justification.CENTER,}, { "halign": Gtk.Align.CENTER}))), valign=Gtk.Align.END)): self.get_child().append(i)
                 else: self.set_child(self.media)
             else: self.set_child(self.media)
             paintables = get_paintables() + ([paintable] if paintable else [])
@@ -1350,7 +1348,7 @@ class Post(PostData):
         m = w.get_ancestor(Masonry)
         if m and not getattr(m, "doing", False):
             m.doing = True
-            Task.invoke(m.check_layout)
+            Task.invoke(m.queue_resize)
             Task.invoke(setattr, m, "doing", False)
 
     def controls_focus(self):
@@ -1616,7 +1614,7 @@ class Reply(Comment):
         if k == "country_name" and "poster_country_name" in p: return p["poster_country_name"]
         if k.lower().replace(" ", "_") in p: return p[k.lower().replace(" ", "_")]
 
-class Thread(Gtk.ScrolledWindow):
+class Thread(ScrolledWindow):
     def __init__(self, q):
         self.total = q[3]
         self.replies = q[3][50 * (q[1] - 1):]
@@ -1647,7 +1645,7 @@ class Thread(Gtk.ScrolledWindow):
                 Task.invoke(self.get_parent().sync)
         if self.get_parent(): Task.invoke(Toast, f"{self.get_parent().get_page()} of {total_pages(len(self.total), 50)}")
 
-class Manga(Gtk.ScrolledWindow):
+class Manga(ScrolledWindow):
     def __iter__(self):
         for i in self.get_child().get_child().get_child(): yield i
 
@@ -1730,7 +1728,7 @@ class Chapters(Bin):
     def __init__(self, chapters=None, data=""):
         f = Gtk.StringFilter.new(Gtk.PropertyExpression.new(Chapter, None, "title"))
         l = Gtk.ListView(single_click_activate=True, halign=Gtk.Align.CENTER, css_classes=("navigation-sidebar",), model=Gtk.NoSelection(model=Gtk.FilterListModel(filter=f)))
-        sw = Gtk.ScrolledWindow(child=l, vexpand=True)
+        sw = ScrolledWindow(child=l, vexpand=True)
         sw.connect("edge-reached", self.__class__.load_more)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         search = Gtk.SearchEntry(placeholder_text="Search", halign=Gtk.Align.CENTER)
@@ -1845,7 +1843,7 @@ class Boards(Gtk.Popover, metaclass=BoardsMeta):
         listview = Gtk.ListView(model=self.model, factory=BoardItem.factory)
         listview.set_css_classes(["navigation-sidebar"])
         listview.connect("activate", self.__class__.row_activate)
-        box.append(Gtk.ScrolledWindow(propagate_natural_height=True, propagate_natural_width=True, child=listview))
+        box.append(ScrolledWindow(propagate_natural_height=True, propagate_natural_width=True, child=listview))
         box.append(Gtk.Separator())
         self.list.bind_property("n-items", box.get_last_child(), "visible", DEFAULT_BIND, bool_bind)
         box.append(Button(callback=Board.new, label="Add New Board", css_classes=["flat"]))
@@ -3241,7 +3239,7 @@ def main():
         },
         "Picture" : Picture.shortcuts,
         "Media Controls": MediaControls.shortcuts,
-        "Catalog / Manga / Thread": handle_scroll.shortcuts
+        "Catalog / Manga / Thread": ScrolledWindow.shortcuts
        },
        data=DATA_INIT,
        file_open=file_open,
