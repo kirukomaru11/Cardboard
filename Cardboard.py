@@ -3208,9 +3208,17 @@ tab > post.adding before { background-size: 12%; }
 
 DATA_INIT = (Board, Post, Tab, Window)
 
-def main():
-    App(info=INFO,
-       shortcuts={
+ACTIONS = (("open-uris", open_uris, "<primary>o"),
+            ("download", download, "<primary>s"),
+            ("reopen-tab", reopen_tab, "<primary><shift>t"),
+            ("new-window", Window.create, "<primary>n"),
+            ("new-tab", Tab.create, "<primary>t"),
+            ("move-or-fav", Tab.operation, "<primary>d"),
+            ("context-move-or-fav", Tab.operation),
+            ("close-tab", Tab.operation, "<primary>w"),
+            ("context-close-tab", Tab.operation),)
+
+SHORTCUTS = {
         "Posts": {
             "Properties": "<primary>e",
             "Select All": "<primary>a",
@@ -3241,20 +3249,10 @@ def main():
         "Picture" : Picture.shortcuts,
         "Media Controls": MediaControls.shortcuts,
         "Catalog / Manga / Thread": ScrolledWindow.shortcuts
-       },
-       data=DATA_INIT,
-       file_open=file_open,
-       activate=activate,
-       actions=(
-        ("open-uris", open_uris, "<primary>o"),
-        ("download", download, "<primary>s"),
-        ("reopen-tab", reopen_tab, "<primary><shift>t"),
-        ("new-window", Window.create, "<primary>n"),
-        ("new-tab", Tab.create, "<primary>t"),
-        ("move-or-fav", Tab.operation, "<primary>d"),
-        ("context-move-or-fav", Tab.operation),
-        ("close-tab", Tab.operation, "<primary>w"),
-        ("context-close-tab", Tab.operation),))
+       }
+
+def main():
+    App(info=INFO, shortcuts=SHORTCUTS, data=DATA_INIT, file_open=file_open, activate=activate, actions=ACTIONS)
     App.default.add_action(Gio.SimpleAction.new("context", get_variant("str").get_type()))
     App.default.lookup_action("context").connect("activate", Context.activate)
     App.default.set_accels_for_action("win.fullscreen", ["F11"])
