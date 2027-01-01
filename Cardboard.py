@@ -37,15 +37,15 @@ class Window(DataWindow):
     next_button = GObject.Property(type=NextButton)
     search = GObject.Property(type=Gtk.Widget)
     stack = GObject.Property(type=Stack)
-    wide = GObject.Property(type=ToolbarView)
-    narrow = GObject.Property(type=ToolbarView)
+    wide = GObject.Property(type=ToolbarFullscreen)
+    narrow = GObject.Property(type=ToolbarFullscreen)
     context_tab = GObject.Property(type=TabPage)
     context = GObject.Property(type=Gtk.Widget)
     def __init__(self, data=None, tab=False):
         super().__init__(data)
         self.stack = Stack()
         self.search = Search()
-        self.wide, self.narrow = [ToolbarView(content=LayoutSlot.new("stack")) for _ in range(2)]
+        self.wide, self.narrow = [ToolbarFullscreen(content=LayoutSlot.new("stack")) for _ in range(2)]
         self.next_button =  NextButton(callback=Tab.nav_history)
         self.prev_button = PreviousButton(callback=Tab.nav_history)
         multi = MultiLayoutView()
@@ -57,9 +57,7 @@ class Window(DataWindow):
         narrow_header = HeaderBar(title_widget=Bin(), show_title_buttons=False)
         self.wide.add_top_bar(wide_header)
         for i in (LayoutSlot.new("search"), narrow_header): self.narrow.add_bottom_bar(i)
-        for i, n in ((self.wide, "wide"), (self.narrow, "narrow")):
-            ToolbarFullscreen(i)
-            multi.add_layout(Layout(content=i, name=n))
+        for i, n in ((self.wide, "wide"), (self.narrow, "narrow")): multi.add_layout(Layout(content=i, name=n))
         for i in (wide_header, narrow_header):
             i.pack_start(LayoutSlot.new("start"))
             i.pack_end(LayoutSlot.new("menu"))
