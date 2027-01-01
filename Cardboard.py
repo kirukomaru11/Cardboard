@@ -543,7 +543,7 @@ class Tab(DataWindowTabViewTab):
 
     @staticmethod
     def nav_history(b):
-        tab = b.get_root().stack.get_visible_child().get_selected_page()
+        tab = b.get_root().stack.get_visible_child()
         if not b.get_sensitive() or not tab: return
         if "next" in b.get_icon_name():
             if not tab.history or tab.index >= len(tab.history): return tab.sync()
@@ -1979,8 +1979,7 @@ class Search(Gtk.Box):
             if self.search.boards: self.search.boards.popdown()
             t = self.stack.get_visible_child().get_selected_page()
             if not t: return
-            t = t.get_child()
-            if hasattr(t.get_child(), "q"): del t.get_child().q
+            if hasattr(t, "q"): del t.q
             t.load(query=self.search.get_text(), page=self.search.page, board=self.search.boards.get_selected().name)
             return True
 
