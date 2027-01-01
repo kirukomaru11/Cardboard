@@ -623,13 +623,20 @@ class Tab(DataWindowTabViewTab):
                 for i in v: tabs.append(i)
         return tabs
 
-class Catalog(Masonry):
+class Catalog(ScrolledWindow):
     total = GObject.Property(type=int, default=0)
 
     def __init__(self, *args):
-        super().__init__()
+        view = Masonry()
+        super().__init__(child=Gtk.Viewport(child=view, vscroll_policy=Gtk.ScrollablePolicy.NATURAL))
+        for i in ("insert", "append", "prepend", "add", "remove", "remove_all", "get_first_child", "get_last_child", "__iter__"): setattr(self, i, getattr(view, i))
         self.connect("edge-reached", self.__class__.load_more)
         Task.invoke(self.load_page, *args)
+
+    @staticmethod
+    def on_key_pressed(e, v, kc, s):
+        if v in (Gdk.KEY_Up, Gdk.KEY_Down, Gdk.KEY_Left, Gdk.KEY_Right) and e.get_widget().view.get_focus_child(): return False
+        return ScrolledWindow.on_key_pressed(e, v, kc, s)
 
     def get_posts(self): return tuple(i for i in self if isinstance(i, Post))
 
@@ -1195,19 +1202,18 @@ class Post(PostData):
         self.before = Bin(css_name="before", focusable=False, limit_events=True, sensitive=False, can_target=False, can_focus=False, focus_on_click=False, hexpand=True, vexpand=True)
         self.add_overlay(self.before)
         if parent:
-            if isinstance(parent, Masonry): parent.add(self)
-            elif hasattr(parent, "append"): parent.append(self)
+            if hasattr(parent, "append"): parent.append(self)
             elif hasattr(parent, "set_child"): parent.set_child(self)
         self.uri = self.get_uri() if isinstance(self.get_parent(), Tab) else self.preview_uri
         if self.get_ancestor(Reply) or self.get_ancestor(WrapBox): self.set_halign(Gtk.Align.START)
         if self.get_ancestor(WrapBox): self.set_valign(Gtk.Align.START)
         if self.uri:
             self.media = Media(zoom=isinstance(parent, Tab), vexpand=True, hexpand=True, overflow=Gtk.Overflow.HIDDEN)
-            if isinstance(parent, Masonry):
+            if isinstance(parent, Catalog):
                 if replies: self.add_overlay(Gtk.Label(css_classes=["dark-blur-background"], css_name="replies", halign=Gtk.Align.START, valign=Gtk.Align.START, vexpand=True, label=str(replies)))
                 if comment:
                     self.set_child(Gtk.Box(orientation=Gtk.Orientation.VERTICAL))
-                    for i in (self.media, Clamp(css_name="intro", maximum_size=100, orientation=Gtk.Orientation.VERTICAL, child=ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, max_content_height=150, propagate_natural_height=True, child=Gtk.Viewport(valign=Gtk.Align.CENTER, child=Comment(comment, {"yalign": 0, "justify": Gtk.Justification.CENTER,}, { "halign": Gtk.Align.CENTER}))), valign=Gtk.Align.END)): self.get_child().append(i)
+                    for i in (self.media, Clamp(css_name="intro", maximum_size=100, orientation=Gtk.Orientation.VERTICAL, child=ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, max_content_height=150, child=Gtk.Viewport(valign=Gtk.Align.CENTER, child=Comment(comment, {"yalign": 0, "justify": Gtk.Justification.CENTER,}, { "halign": Gtk.Align.CENTER}))), valign=Gtk.Align.END)): self.get_child().append(i)
                 else: self.set_child(self.media)
             else: self.set_child(self.media)
             paintables = get_paintables() + ([paintable] if paintable else [])
@@ -1345,11 +1351,6 @@ class Post(PostData):
             Task.invoke(p.automatic_tags)
             Task.invoke(p.set_styles)
             if isinstance(w, Media) and isinstance(p.get_parent(), Tab) and mediastream.duration: Task.invoke(p.controls_focus)
-        m = w.get_ancestor(Masonry)
-        if m and not getattr(m, "doing", False):
-            m.doing = True
-            Task.invoke(m.queue_resize)
-            Task.invoke(setattr, m, "doing", False)
 
     def controls_focus(self):
         if self.media and self.media.controls and isinstance(self.get_parent(), Tab): self.media.controls.playback_button.grab_focus()
@@ -1657,7 +1658,7 @@ class Manga(ScrolledWindow):
         else:
             self.pages = q["File URL"]
         Window.current.bind_property("manga-width", clamp, "maximum-size", DEFAULT_BIND)
-        super().__init__(propagate_natural_height=True, css_name=self.__class__.__name__.lower(), child=Gtk.Viewport(child=clamp, vscroll_policy=Gtk.ScrollablePolicy.NATURAL))
+        super().__init__(css_name=self.__class__.__name__.lower(), child=Gtk.Viewport(child=clamp, vscroll_policy=Gtk.ScrollablePolicy.NATURAL))
         Task.invoke(self.load_pages)
         self.connect("edge-reached", self.__class__.load_pages)
         self.get_vadjustment().connect("value-changed", self.sync_page)
@@ -1843,7 +1844,7 @@ class Boards(Gtk.Popover, metaclass=BoardsMeta):
         listview = Gtk.ListView(model=self.model, factory=BoardItem.factory)
         listview.set_css_classes(["navigation-sidebar"])
         listview.connect("activate", self.__class__.row_activate)
-        box.append(ScrolledWindow(propagate_natural_height=True, propagate_natural_width=True, child=listview))
+        box.append(ScrolledWindow(child=listview))
         box.append(Gtk.Separator())
         self.list.bind_property("n-items", box.get_last_child(), "visible", DEFAULT_BIND, bool_bind)
         box.append(Button(callback=Board.new, label="Add New Board", css_classes=["flat"]))
