@@ -3228,7 +3228,7 @@ def main():
             "New": "app.new-tab",
             "Close": "app.close-tab",
             "Reopen Closed": "app.reopen-tab",
-            "Overview": "win.overview",
+            "Overview": "<primary><shift>o",
             "Move to Second Bar": "app.move-or-fav",
             **TabView.default_shortcuts
         },
